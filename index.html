@@ -104,6 +104,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 <div class="legend">Each pylon is one of the six best plays. The farther downfield, the bigger the edge over the price.</div>
 </div></div>
 <div class="wrap">
+<div class="chips" id="bmode"><button data-m="card" class="on">Card</button><button data-m="games">Every game</button><button data-m="windows">By kickoff</button><button data-m="td">Anytime TD</button><button data-m="pickem">Pick'em</button><button data-m="matchups">Matchups</button></div>
 <div class="chips" id="bchips"><button data-f="all" class="on">All</button><button data-f="prop">Props</button><button data-f="Spread">Spreads</button><button data-f="Total">Totals</button><button data-f="ML">Moneylines</button><select id="minev" aria-label="Minimum EV"><option value="-99">Any EV</option><option value="0" selected>EV ≥ 0%</option><option value="2.5">EV ≥ 2.5%</option><option value="5">EV ≥ 5%</option></select><span class="note" id="bcount"></span></div>
 <div class="list cols" id="blist"></div>
 <p class="note">EV is the expected return per $1 at the listed price, from the model's probability. Tiers: A ≥ 8%, B 4–8%, C 1.5–4%. Card plays get stakes. Leans between 1% and 1.5% get half a unit. "Check" means the line is far from the player's averages or he has an injury tag. Units come from your bankroll on the Saved tab. Information only. Bet within your means: 1-800-GAMBLER.</p>
@@ -175,7 +176,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 </style>
 <section class="view" id="v-live">
 <h2 class="h2">Live terminal</h2>
-<p class="note">Pull the live price from your books, or type it in. The model blends the pregame projection with the in-game pace and prices the time left. Sync pulls the score, quarter and clock from ESPN for free, plus the best live prices across your 7 books if your key is set.</p>
+<p class="note">Pull the live price from your books, or type it in. The model blends the pregame projection with the in-game pace and prices the time left. Pull grabs the best live prices across your books with your Odds API key. Type in the score and clock yourself.</p>
 <div class="two">
 <div class="panel"><h3>Game: total, spread, moneyline</h3>
 <label class="note" style="display:grid;gap:3px">Game<select id="lg"></select></label>
@@ -184,7 +185,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 <div class="f"><label>Live total<input id="llt" type="number" step=".5"></label><label>Over<input id="llo" type="number" value="-110"></label><label>Under<input id="llu" type="number" value="-110"></label></div>
 <div class="f"><label>Live spread (home)<input id="lls" type="number" step=".5"></label><label>Home price<input id="llsh" type="number" value="-110"></label><label>Away price<input id="llsa" type="number" value="-110"></label></div>
 <div class="f"><label>Away ML<input id="llma" type="number"></label><label>Home ML<input id="llmh" type="number"></label></div>
-<div class="pull"><button type="button" id="lgpull">Sync score + live prices</button><label><input type="checkbox" id="lgauto"> Auto every 60s</label></div><div class="note" id="lgst"></div>
+<div class="pull"><button type="button" id="lgpull">Pull live prices</button><label><input type="checkbox" id="lgauto"> Auto every 60s</label></div><div class="note" id="lgst"></div>
 <div class="out" id="lgo"></div></div>
 <div class="panel"><h3>Player prop</h3>
 <label class="note" style="display:grid;gap:3px">Prop (prefills the pregame projection)<select id="lp"></select></label>
@@ -443,14 +444,13 @@ const TN={'Arizona Cardinals':'ARI','Atlanta Falcons':'ATL','Baltimore Ravens':'
 
 let PROPS=RAW.map(r=>({id:(r[0]+'|'+r[2]).replace(/\W/g,''),n:r[0],tm:r[1],m:r[2],l:r[3],o:r[4],u:r[5],bo:r[6],bu:r[7],nb:r[8],s:r[9]}));
 let STATS=null,STAMP='Snapshot · props Fri Dec 11, 11:22 PM ET · games Dec 10–11 · season stats through Week 13',WEEK='Week 14',CREDITS=null;
-let INJ={},INJT='',WX={},OPEN={},CAL={},CALON=false;
+let INJ={},INJT='',WX={},OPEN={},ELO=null,CAL={},CALON=false;
 const pois=(k,l)=>{let p=Math.exp(-l),s=p;for(let i=1;i<=k;i++){p*=l/i;s+=p}return Math.min(s,1)};
 const poisInv=(k,po)=>{let lo=.01,hi=40;for(let i=0;i<40;i++){const m=(lo+hi)/2;(1-pois(k,m))<po?lo=m:hi=m}return(lo+hi)/2};
 const isOut=s=>/^(out|injured reserve|ir\b|doubtful|suspended|pup|reserve)/i.test(String(s||''));
-const isQ=s=>/questionable/i.test(String(s||''));
+const isQ=s=>/questionable|dnp/i.test(String(s||''));
 const injOf=n=>INJ[nm(n)]||null;
 function injFromStats(){if(!STATS||!STATS.players)return;for(const k in STATS.players){const P=STATS.players[k];if(P.inj&&!INJ[k])INJ[k]={n:P.n,s:P.inj,pos:P.pos,team:P.team,src:'nflverse'}}}
-function parseEspnInj(d){const out={};(d.injuries||[]).forEach(T=>{const team=TN[T.displayName]||(T.team&&TN[T.team.displayName])||'';(T.injuries||[]).forEach(i=>{const a=i.athlete||{};const n=a.displayName||a.fullName;if(!n)return;out[nm(n)]={n,s:i.status||(i.type&&i.type.description)||'',pos:(a.position&&a.position.abbreviation)||'',team:team||(a.team&&TN[a.team.displayName])||'',note:String(i.shortComment||'').slice(0,160),src:'ESPN'}})});return out}
 let U=ld('edge-in',{p:{},g:{}}),SAVED=ld('edge-saved',[]),BK=ld('edge-bank',{start:350,unit:10,maxU:3,kf:.5,cap:30,card:20});
 const saveU=()=>sv('edge-in',U),saveS=()=>sv('edge-saved',SAVED),saveB=()=>sv('edge-bank',BK);
 
@@ -486,9 +486,10 @@ function propModel(x){
  const gap=D==='n'&&season!=null&&!low?(season-x.l)/x.l:0,inj=IA.status,out=IA.out;
  const why=out?'Listed '+inj:far?'Model is '+Math.round(Math.abs(dev)*100)+' pts from the market':Math.abs(gap)>.15?'Line '+Math.abs(gap*100).toFixed(0)+'% '+(gap>0?'below':'above')+' season avg':'';
  return{D,g,S,tm,tt,ts,sd,op,up,pn,mk,season,low,l5,base,env,dvr,dv,w,st,proj,pO,eO,eU,hits,inj,side:over?'Over':'Under',p:over?pO:1-pO,pm:over?pn:1-pn,e:over?eO:eU,price:over?op:up,book:over?x.bo:x.bu,gap,flag:!!why,why,IA,out,opp,US,us,wU,wM,MV,rawU:US?US.est*IA.m:null,rawS:base!=null?base*env*dv*IA.m:null}}
+const eloOf=g=>ELO&&ELO.games?ELO.games[g.a+'-'+g.h]:null;
 const nvH=g=>{const a=imp(g.ml[0]),h=imp(g.ml[1]);return h/(a+h)};
 function fairHome(g){const u=U.g[g.id]||{};if(num(u.sp)!=null)return cdf(-num(u.sp)/13.5);
- const P=[];if(g.ml)P.push([nvH(g),.4]);if(g.kal!=null)P.push([1-g.kal,.35]);const nv=(g.bm||[]).find(v=>/novig/i.test(v.b)&&v.a!=null&&v.h!=null);if(nv&&g.kal==null){const a=imp(nv.a),h=imp(nv.h);P.push([h/(a+h),.35])}P.push([cdf(-g.sp/13.5),.25]);
+ const P=[];if(g.ml)P.push([nvH(g),.4]);if(g.kal!=null)P.push([1-g.kal,.35]);const nv=(g.bm||[]).find(v=>/novig/i.test(v.b)&&v.a!=null&&v.h!=null);if(nv&&g.kal==null){const a=imp(nv.a),h=imp(nv.h);P.push([h/(a+h),.35])}P.push([cdf(-g.sp/13.5),.25]);const el=ELO&&ELO.games&&ELO.games[g.a+'-'+g.h];if(el&&ELOW>0)P.push([cdf(el.sp/13.5),ELOW]);
  const w=P.reduce((s,p)=>s+p[1],0);return P.reduce((s,p)=>s+p[0]*p[1],0)/w}
 function gameEdges(g){
  const u=U.g[g.id]||{},pH=fairHome(g),M=num(u.sp)!=null?-num(u.sp):.5*13.5*inv(pH)+.5*(-g.sp),WG=wxOf(g),T=num(u.t)??+(g.t*(1+(WG.tot-1)*.5)).toFixed(1),out=[];
@@ -511,7 +512,7 @@ function injAdj(x,tm,opp){
  if(!tm)return{m,out:false,q,status,notes};
  const k=x.m==='recs'?'rec':x.m==='ratt'?'rush':x.m;
  if(k==='rec'||k==='rush'){const L=teamAvgs(tm,x.m==='recs'?'recs':x.m==='ratt'?'ratt':k).filter(p=>p.k!==nm(x.n)&&(k==='rush'?p.pos!=='QB':true));const tot=L.reduce((s,p)=>s+p.avg,0),gone=L.filter(p=>{const i=injOf(p.n);return i&&isOut(i.s)});const os=gone.reduce((s,p)=>s+p.avg,0);
-  if(os>0&&tot>os){const f=Math.min(1+.6*os/(tot-os),1.25);m*=f;notes.push('Teammates out ('+gone.map(p=>p.n).join(', ')+') free up volume: ×'+f.toFixed(2))}}
+  if(os>0&&tot>os){const me2=STATS&&STATS.players?STATS.players[nm(x.n)]:null,next=me2&&me2.dep===2&&gone.some(p=>{const q=STATS.players[p.k];return q&&q.dep===1&&q.dpos===me2.dpos});const f=Math.min(1+(next?1:.6)*os/(tot-os),next?1.45:1.25);if(next)notes.push('Depth chart: next man up at '+me2.dpos);m*=f;notes.push('Teammates out ('+gone.map(p=>p.n).join(', ')+') free up volume: ×'+f.toFixed(2))}}
  if(/rec|recs|pass|pcmp|patt/.test(x.m)&&x.m!=='ratt'){const Q=teamAvgs(tm,'pass').sort((a,b)=>b.avg-a.avg)[0];if(Q&&nm(Q.n)!==nm(x.n)){const i=injOf(Q.n);if(i&&isOut(i.s)&&(x.m==='rec'||x.m==='recs')){m*=.88;notes.push('Starting QB '+Q.n+' out: ×0.88')}}}
  const outs=Object.values(INJ).filter(i=>isOut(i.s));
  if(opp){const nDB=outs.filter(i=>i.team===opp&&DB.test(i.pos)).length,nFR=outs.filter(i=>i.team===opp&&FR.test(i.pos)).length;
@@ -520,15 +521,8 @@ function injAdj(x,tm,opp){
  const nOL=outs.filter(i=>i.team===tm&&OL.test(i.pos)).length;if(nOL&&/pass|rush|rec/.test(x.m)){const f=Math.max(1-.01*nOL,.95);m*=f;notes.push(tm+' O-line missing '+nOL+': ×'+f.toFixed(2))}
  return{m,out:false,q,status,notes}}
 async function loadInjuries(){
- try{const r=await fetch('data/injuries.json',{cache:'no-store'});if(r.ok){const d=await r.json();Object.assign(INJ,d.players||{});INJT='ESPN '+new Date(d.updated).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})}}catch(e){}
- try{const r=await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries');if(r.ok){const p=parseEspnInj(await r.json());if(Object.keys(p).length){for(const k in INJ)if(INJ[k].src==='ESPN')delete INJ[k];Object.assign(INJ,p);INJT='ESPN live '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}}}catch(e){}
+ try{const r=await fetch('data/injuries.json',{cache:'no-store'});if(r.ok){const d=await r.json();for(const k in INJ)if(INJ[k].src!=='nflverse-stats')delete INJ[k];Object.assign(INJ,d.players||{});INJT='nflverse '+new Date(d.updated).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'})}}catch(e){}
  renderAll()}
-async function espnBoard(){const r=await fetch('https://site.api.espn.com/apis/site/v2/sports/football/nfl/scoreboard');if(!r.ok)throw new Error('ESPN scoreboard unavailable');return r.json()}
-async function pullEspnState(){const g=GAMES.find(x=>x.id===$('#lg').value);if(!g)return'';const d=await espnBoard();
- for(const E of d.events||[]){const C=(E.competitions||[])[0];if(!C)continue;const tm={};(C.competitors||[]).forEach(c=>tm[c.homeAway]={ab:TN[c.team&&c.team.displayName],sc:c.score});if(tm.home&&tm.away&&tm.home.ab===g.h&&tm.away.ab===g.a){
-  $('#las').value=tm.away.sc??0;$('#lhs').value=tm.home.sc??0;const st=C.status||E.status||{};const per=st.period||1;$('#lq').value=Math.min(per,5);$('#lc').value=st.displayClock||'15:00';
-  return (st.type&&st.type.shortDetail)||''}}return'Not on ESPN\'s scoreboard right now'}
-
 /* ---------- weather, usage, movement ---------- */
 function wxOf(g){const w=g&&WX[g.a+'-'+g.h];if(!w||w.roof!=='outdoor'||w.wind==null)return{pass:1,att:1,rush:1,tot:1,txt:w&&w.roof==='dome'?'Indoors':''};
  const v=w.wind;let pass=v>=25?.81:v>=20?.88:v>=15?.93:v>=10?.97:1,att=v>=20?.94:v>=15?.97:1,rush=v>=15?1.03:1,tot=v>=25?.85:v>=20?.91:v>=15?.95:v>=10?.98:1;
@@ -544,20 +538,22 @@ function usageEst(x,r){
  const dP=dn&&L.ypd?Math.pow(dn.ypd/L.ypd,.75):1,dR=dn&&L.ypc_def?Math.pow(dn.ypc/L.ypc_def,.75):1;
  const tsh=w4(U.tsh),csh=w4(U.csh),parts={plays:plays.toFixed(1),passRate:(pr*100).toFixed(0)+'%',teamAtt:att.toFixed(1),teamRush:rush.toFixed(1),defPass:dP.toFixed(2),defRush:dR.toFixed(2),wx:W.txt};
  let est=null,n=0;const pa=P.logs&&P.logs.patt&&P.logs.patt.length>=3?mean(P.logs.patt.slice(0,6))*W.att:null,qa=pa!=null?.5*att+.5*pa:att;if(pa!=null)parts.qbAtt=qa.toFixed(1);
+ {const N=P.ngs||{};if(N.cpoe!=null)parts.cpoe=(N.cpoe>0?'+':'')+N.cpoe.toFixed(1)+'%';if(N.ttt!=null)parts.ttt=N.ttt.toFixed(2)+'s'}
  if(x.m==='pass'){est=qa*rg(E.ypa,L.ypa,E.att,150)*dP*W.pass;n=E.att/300}
  else if(x.m==='patt'){est=qa;n=E.att/300}
  else if(x.m==='pcmp'){est=qa*rg(E.cmp,L.cmp,E.att,150);n=E.att/300}
- else if((x.m==='rec'||x.m==='recs')&&tsh!=null){const tg=att*tsh;parts.tgtShare=(tsh*100).toFixed(1)+'%';parts.targets=tg.toFixed(1);
+ else if((x.m==='rec'||x.m==='recs')&&tsh!=null){const tg=att*tsh;parts.tgtShare=(tsh*100).toFixed(1)+'%';parts.targets=tg.toFixed(1);const N=P.ngs||{};if(N.sep!=null)parts.sep=N.sep.toFixed(2)+' yds';if(N.yacoe!=null)parts.yacoe=(N.yacoe>0?'+':'')+N.yacoe.toFixed(2);if(N.iay!=null)parts.iay=N.iay.toFixed(1);
   est=x.m==='rec'?tg*rg(E.ypt,L.ypt,E.tgt,40)*dP*W.pass:tg*rg(E.cr,L.cr,E.tgt,40);n=E.tgt/70}
- else if((x.m==='rush'||x.m==='ratt')&&csh!=null){const c=rush*csh;parts.carryShare=(csh*100).toFixed(1)+'%';parts.carries=c.toFixed(1);
-  est=x.m==='rush'?c*rg(E.ypc,L.ypc,E.car,60)*dR*W.rush:c;n=E.car/120}
+ else if((x.m==='rush'||x.m==='ratt')&&csh!=null){const c=rush*csh;parts.carryShare=(csh*100).toFixed(1)+'%';parts.carries=c.toFixed(1);const N=P.ngs||{},yb=rg(E.ypc,L.ypc,E.car,60),yc=N.ryoe!=null?(1-RYW)*yb+RYW*(L.ypc+N.ryoe):yb;if(N.ryoe!=null)parts.ryoe=(N.ryoe>0?'+':'')+N.ryoe.toFixed(2);
+  est=x.m==='rush'?c*yc*dR*W.rush:c;n=E.car/120}
  if(est==null||!isFinite(est))return null;
+ if(P.dep)parts.role=(P.dpos||'')+P.dep;
  const sn=U.snp&&U.snp.length?{last:U.snp[0],avg:mean(U.snp)}:null;if(sn){parts.snapLast=(sn.last*100).toFixed(0)+'%';parts.snapAvg=(sn.avg*100).toFixed(0)+'%'}
  return{est,parts,n:Math.min(n,1)}}
 function moveOf(x,g){if(!g||!g.eid||!OPEN[g.eid])return null;const o=OPEN[g.eid].p&&OPEN[g.eid].p[nm(x.n)+'|'+MKR[x.m]];if(!o)return null;return{l:o[0],p:o[1],dl:+(x.l-o[0]).toFixed(1)}}
 
 /* ---------- plays + sizing ---------- */
-let PM={},SCALE=1;
+let PM={},SCALE=1,ELOW=0,RYW=0; // Elo and NGS RYOE showed no edge in the backtest (Elo: 1,010 games, best blend weight 0; RYOE raised rushing error), so they are display-only // Elo weight in the fair win probability; set from the backtest
 const BTW={pass:.2,patt:.2,pcmp:.2,rec:.75,recs:.5,rush:.85,ratt:.85}; // usage share of the stat weight, fit by the season backtest
 const sz=(p,sc)=>{const z=size(p);if(!z.u||sc==null)return z;let u=Math.max(.5,Math.round(z.u*sc*2)/2);if(sc===0)u=z.u>=1?.5:z.u;return{u,usd:+(u*BK.unit).toFixed(2)}};
 function allPlays(){PM={};const out=[];
@@ -575,7 +571,21 @@ const TL={a:'A',b:'B',c:'C',chk:'Check',x:''};
 function ticket(p,i,sc){const z=sz(p,sc==null?1:sc),on=SAVED.some(s=>s.id===p.id),t=tierOf(p);
  return `<article class="tk t-${t}"><div class="tk-m"><div class="tk-k">${i!=null?`<span class="rk">${i+1}</span>`:''}<span>${esc(p.mkt)}</span><span>${esc(p.meta)}</span></div><h3>${esc(p.label)}</h3><div class="tk-s">${esc(fa(p.price))} <b>${esc(p.book)}</b> · model ${(p.p*100).toFixed(1)}% · fair ${fa(am(p.p))}</div>${p.flag?`<div class="tk-w">${esc(p.why)}. Verify news before betting.</div>`:''}</div>
  <div class="tk-r"><div class="tk-e">${pc(p.e)}</div>${TL[t]?`<span class="tg">${TL[t]}</span>`:''}<div class="tk-u">${z.u?z.u+'u · $'+z.usd:'pass'}</div><button class="sv ${on?'on':''}" data-save="${esc(p.id)}" aria-pressed="${on}">${on?'★ Saved':'☆ Save'}</button></div></article>`}
-let BF='all';
+let BF='all',MODE='card';
+const thisWeek=()=>{const d=new Date();d.setHours(6,0,0,0);d.setDate(d.getDate()+((3-d.getDay()+7)%7||7));const wed=d.getTime();return g=>!(g&&g.o>1e9&&g.o>=wed)};
+function renderMode(all,f){const tw=thisWeek(),el=$('#blist');let h='';
+ if(MODE==='games'){const G=[...GAMES].filter(tw).sort((a,b)=>a.o-b.o);
+  h=`<div class="sec"><h2>A pick for every game · ${G.length}</h2><span>The model's best side, total or moneyline in each game. "Lean" means no real edge: small stake or skip.</span></div>`+G.map(g=>{const E=gameEdges(g).out.sort((a,b)=>b.e-a.e)[0];if(!E)return'';const p=PM[E.id]||{id:E.id,kind:'game',t:E.t,label:E.side,mkt:E.t,meta:g.a+' @ '+g.h+' · '+g.k,price:E.price,book:E.book,p:E.p,pm:E.pm,e:E.e,flag:false};return ticket(E.e>=.015?p:{...p,mkt:'Lean · '+p.mkt},null,E.e>=.015?1:0)}).join('')}
+ else if(MODE==='td'){const T=all.filter(p=>p.kind==='prop'&&p.x.m==='atd'&&tw(p.r.g)&&!p.flag&&p.label.endsWith('to score')).slice(0,10);
+  h=`<div class="sec"><h2>Anytime TD picks · top ${T.length}</h2><span>Scoring rate from game logs and the team's implied points, priced against the best Yes price at your books.</span></div>`+(T.length?T.map((p,i)=>ticket(p,i,1)).join(''):'<p class="note">No anytime TD lines are loaded yet. They come with the next odds pull once credits allow (see Data).</p>')}
+ else if(MODE==='pickem'){const P=all.filter(p=>p.kind==='prop'&&tw(p.r.g)&&!p.flag&&p.p>=.542).sort((a,b)=>b.p-a.p).slice(0,25);
+  h=`<div class="sec"><h2>Pick'em plays (PrizePicks style) · ${P.length}</h2><span>Ranked by win probability, not price. Each leg needs about 54.2% to break even on 5–6 pick flex plays and 57.7% on 2-pick power plays. Pick'em lines can differ from the sportsbook line shown, so check the line before entering.</span></div>`+P.map((p,i)=>{const pw=p.p>=.577;return `<article class="tk t-${pw?'a':'b'}"><div class="tk-m"><div class="tk-k"><span class="rk">${i+1}</span><span>${esc(p.mkt)}</span><span>${esc(p.meta)}</span></div><h3>${esc(p.label)}</h3><div class="tk-s">Sportsbook line · model ${(p.p*100).toFixed(1)}%</div></div><div class="tk-r"><div class="tk-e">${(p.p*100).toFixed(1)}%</div><span class="tg">${pw?'Power':'Flex'}</span><button class="sv ${SAVED.some(s=>s.id===p.id)?'on':''}" data-save="${esc(p.id)}">☆ Save</button></div></article>`}).join('')}
+ else if(MODE==='matchups'){const grp=[['QB','pass','Passing yards'],['RB','rush','Rushing yards'],['WR / TE','rec','Receiving yards']];
+  h=grp.map(([lab,m,name])=>{const L=PROPS.filter(x=>x.m===m).map(x=>({x,r:propModel(x)})).filter(o=>o.r.dvr!=null&&tw(o.r.g)&&!o.r.out).sort((a,b)=>b.r.dvr-a.r.dvr).slice(0,3);
+   return `<div class="sec"><h2>${lab}: top 3 matchups</h2><span>Softest defenses vs. the position (DvP 32 = gives up the most), with the model's view of the line.</span></div>`+L.map(({x,r})=>`<article class="tk t-${r.e>=.04?'a':r.e>=.015?'b':'x'}"><div class="tk-m"><div class="tk-k"><span>${esc(name)}</span><span>vs ${esc(r.opp||'')} · DvP ${Math.round(r.dvr)}/32</span></div><h3>${esc(x.n)} ${r.side} ${x.l}</h3><div class="tk-s">Proj ${r.proj.toFixed(1)} · season ${r.season!=null?r.season.toFixed(1):'—'} · ${(r.p*100).toFixed(1)}%</div></div><div class="tk-r"><div class="tk-e">${pc(r.e)}</div><button class="sv" data-save="${esc('p:'+x.id+':'+r.side)}">☆ Save</button></div></article>`).join('')}).join('')||'<p class="note">Matchup ranks load with nflverse stats.</p>'}
+ else if(MODE==='windows'){const W={},WO={};all.filter(p=>!p.flag&&p.e>=.015).forEach(p=>{const g=p.kind==='prop'?p.r.g:GAMES.find(x=>p.id.startsWith('g:'+x.id+':'));if(!g||!tw(g))return;const k=g.k.replace(/^(\w+).*?(\d+:\d+ \w+).*$/,'$1 $2');(W[k]=W[k]||[]).push(p);WO[k]=Math.min(WO[k]??9e15,g.o)});
+  h=Object.entries(W).sort((a,b)=>WO[a[0]]-WO[b[0]]).map(([k,ps])=>`<div class="sec"><h2>${esc(k)} · best ${Math.min(3,ps.length)}</h2><span>Top plays for this kickoff window.</span></div>`+ps.slice(0,3).map((p,i)=>ticket(p,i,1)).join('')).join('')||'<p class="note">No edges this week yet.</p>'}
+ el.innerHTML=h}
 function renderBoard(){
  const all=allPlays(),min=+$('#minev').value/100,good=all.filter(p=>!p.flag&&p.e>=.015);
  const top=all.filter(p=>!p.flag).slice(0,6);
@@ -584,6 +594,7 @@ function renderBoard(){
  $('#stamp').textContent=STAMP+(INJT?' · injuries '+INJT:'');
  $('#field').innerHTML=top.map(p=>{const x=cl(p.e/.16,0,1)*88+4;return `<div class="lane"><div class="ln">${esc(p.label)}<span>${esc(p.kind==='prop'?p.mkt:p.meta.split(' · ')[0])}</span></div><div class="pyl" style="left:${x.toFixed(1)}%"><i></i><b>${pc(p.e)}</b></div></div>`}).join('');
  const f=all.filter(p=>(BF==='all'||(BF==='prop'?p.kind==='prop':p.t===BF))&&p.e>=min);
+ if(MODE!=='card'){renderMode(all,f);return}
  const wed=(()=>{const d=new Date();d.setHours(6,0,0,0);d.setDate(d.getDate()+((3-d.getDay()+7)%7||7));return d.getTime()})();
  const tw=p=>{const g=p.kind==='prop'?(p.r&&p.r.g):GAMES.find(x=>p.id.startsWith('g:'+x.id+':'));const o=g?g.o:0;return !(o>1e9&&o>=wed)};
  const now=f.filter(tw),later=f.filter(p=>!tw(p)),clean=now.filter(p=>!p.flag);
@@ -605,7 +616,7 @@ function renderProps(){
  const bk=x.bk&&x.bk.length?`<div class="scroll"><table class="bt"><tr><th>Book</th><th>Over ${x.l}</th><th>Under</th></tr>${x.bk.map(b=>`<tr><td>${esc(b.b)}${bookOK(b.b)?'':' <span class="note">(ref only)</span>'}</td><td>${fa(b.o)}</td><td>${fa(b.u)}</td></tr>`).join('')}</table></div>`:'';
  return `<details class="pr t-${t}" data-id="${esc(x.id)}"><summary><div class="pr-m"><div class="tk-k"><span>${esc(ML[x.m])}</span><span>${esc(r.tm||'')} ${esc(opp)}</span>${r.inj?`<span class="inj">${esc(r.inj)}</span>`:''}</div><h3>${esc(x.n)} <em>${r.D==='y'?(r.side==='Over'?'to score':'no TD'):r.side+' '+x.l}</em></h3><div class="tk-s">${r.D==='y'?'Yes '+fa(x.o)+(x.u!=null?' / No '+fa(x.u):''):'O '+fa(x.o)+' / U '+fa(x.u)} · proj <b>${r.proj.toFixed(1)}</b> · ${(r.p*100).toFixed(1)}%${r.hits!=null?' · L10 hit '+Math.round(r.hits)+'/10':''}</div></div><div class="tk-r">${r.out?'<div class="tk-e" style="color:#b3261e">OUT</div>':`<div class="tk-e">${pc(r.e)}</div>${TL[t]?`<span class="tg">${TL[t]}</span>`:''}`}</div></summary>
  <div class="pd">${r.why?`<div class="tk-w">${esc(r.why)}. Books move this far for injuries, QB changes or role news. Confirm before betting.</div>`:''}${r.IA.notes.length?`<div class="injb"><b>Injury impact</b>${r.IA.notes.map(n=>`<div>${esc(n)}</div>`).join('')}<div class="note">Projection ×${r.IA.m.toFixed(3)} from injuries</div></div>`:''}${bars}
- ${r.US?`<div class="injb" style="background:var(--bg)"><b>Volume model</b><div>${Object.entries(r.US.parts).filter(e=>e[1]).map(e=>esc({plays:'Team plays',passRate:'Pass rate',teamAtt:'Team pass att',teamRush:'Team rushes',defPass:'Opp pass D ×',defRush:'Opp run D ×',wx:'Weather',tgtShare:'Target share',targets:'Proj. targets',carryShare:'Carry share',carries:'Proj. carries',snapLast:'Snap % last',qbAtt:'QB att proj.',snapAvg:'Snap % avg'}[e[0]]+': '+e[1])).join(' · ')}</div><div class="note">Volume × efficiency estimate ${r.us.toFixed(1)} (${(r.wU*100).toFixed(0)}% weight)</div></div>`:''}${r.MV?`<div class="note">Opened ${r.MV.l} at ${fa(r.MV.p)} · now ${x.l}${r.MV.dl?` · line moved ${r.MV.dl>0?'up':'down'} ${Math.abs(r.MV.dl)} (market leaning ${r.MV.dl>0?'over':'under'})`:''}</div>`:''}
+ ${r.US?`<div class="injb" style="background:var(--bg)"><b>Volume model</b><div>${Object.entries(r.US.parts).filter(e=>e[1]).map(e=>esc({plays:'Team plays',passRate:'Pass rate',teamAtt:'Team pass att',teamRush:'Team rushes',defPass:'Opp pass D ×',defRush:'Opp run D ×',wx:'Weather',tgtShare:'Target share',targets:'Proj. targets',carryShare:'Carry share',carries:'Proj. carries',snapLast:'Snap % last',qbAtt:'QB att proj.',ryoe:'NGS rush yds over exp./att',sep:'NGS separation',yacoe:'NGS YAC over exp.',iay:'NGS avg target depth',cpoe:'NGS CPOE',ttt:'NGS time to throw',role:'Depth chart',snapAvg:'Snap % avg'}[e[0]]+': '+e[1])).join(' · ')}</div><div class="note">Volume × efficiency estimate ${r.us.toFixed(1)} (${(r.wU*100).toFixed(0)}% weight)</div></div>`:''}${r.MV?`<div class="note">Opened ${r.MV.l} at ${fa(r.MV.p)} · now ${x.l}${r.MV.dl?` · line moved ${r.MV.dl>0?'up':'down'} ${Math.abs(r.MV.dl)} (market leaning ${r.MV.dl>0?'over':'under'})`:''}</div>`:''}
  <div class="kv">${[['Season avg',r.season!=null?r.season.toFixed(1):'—'],['Last 5',r.l5!=null?r.l5.toFixed(1):'—'],['Opp DvP rank',r.dvr!=null?Math.round(r.dvr)+'/32':'—'],['Team implied',r.tt.toFixed(1)],['Market est.',r.mk.toFixed(1)],['Stat est.',r.st!=null?r.st.toFixed(1):'—'],['Projection',r.proj.toFixed(1)],['Weights M/S/V',(r.wM*100).toFixed(0)+'/'+(r.w*100).toFixed(0)+'/'+(r.wU*100).toFixed(0)],['P(over)',(r.pO*100).toFixed(1)+'%'],['Fair O / U',fa(am(r.pO))+' / '+fa(am(1-r.pO))],['EV over',pc(r.eO)],['EV under',pc(r.eU)]].map(k=>`<div><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
  ${bk}<div class="note">Best over: ${esc(x.bo)} · best under: ${esc(x.bu)} · ${x.nb} books</div>
  <div class="row2"><button class="sv ${on?'on':''}" data-save="${esc(id)}">${on?'★ Saved':'☆ Save '+r.side+' · '+(z.u?z.u+'u':'pass')}</button></div>
@@ -615,7 +626,7 @@ function renderGames(){
  const rows=[...(g.bm||[]).filter(v=>bookOK(v.b)).map(v=>`<tr><td>${esc(v.b)}</td><td>ML</td><td>${fa(v.a)}</td><td>${fa(v.h)}</td></tr>`),...(g.bs||[]).filter(v=>bookOK(v.b)).map(v=>`<tr><td>${esc(v.b)}</td><td>${esc(g.h)} ${fl(v.l)}</td><td>${fa(v.pa)}</td><td>${fa(v.ph)}</td></tr>`),...(g.bt||[]).filter(v=>bookOK(v.b)).map(v=>`<tr><td>${esc(v.b)}</td><td>O/U ${v.l}</td><td>${fa(v.o)}</td><td>${fa(v.u)}</td></tr>`)].join('');
  return `<article class="gm" data-g="${esc(g.id)}"><div class="sb"><div class="tm"><b>${esc(g.a)}</b><span>${(pa*100).toFixed(0)}%</span></div><div class="at"><span>${esc(g.k)}</span><b>${esc(g.h)} ${fl(g.sp)}</b><span>O/U ${g.t}</span></div><div class="tm r"><b>${esc(g.h)}</b><span>${(E.pH*100).toFixed(0)}%</span></div></div>
  <div class="wp"><i style="width:${(pa*100).toFixed(1)}%"></i></div>
- ${E.WG.txt?`<div class="note" style="padding:8px 14px 0">Weather: ${esc(E.WG.txt)}${E.WG.tot<1?' · fair total trimmed '+((1-E.WG.tot)*50).toFixed(1)+'%':''}</div>`:''}${g.eid&&OPEN[g.eid]&&OPEN[g.eid].sp!=null&&OPEN[g.eid].sp!==g.sp?`<div class="note" style="padding:4px 14px 0">Line move: opened ${esc(g.h)} ${fl(OPEN[g.eid].sp)} → ${fl(g.sp)}${OPEN[g.eid].to!=null&&OPEN[g.eid].to!==g.t?' · total '+OPEN[g.eid].to+' → '+g.t:''}</div>`:''}<div class="note">Fair line ${esc(g.h)} ${fl(+(-E.M).toFixed(1))} · fair total ${E.T}${g.ml?' · ML '+esc(g.a)+' '+fa(g.ml[0])+' / '+esc(g.h)+' '+fa(g.ml[1]):''}${g.kal!=null?' · Kalshi '+esc(g.a)+' '+Math.round(g.kal*100)+'%':''}</div>
+ ${E.WG.txt?`<div class="note" style="padding:8px 14px 0">Weather: ${esc(E.WG.txt)}${E.WG.tot<1?' · fair total trimmed '+((1-E.WG.tot)*50).toFixed(1)+'%':''}</div>`:''}${g.eid&&OPEN[g.eid]&&OPEN[g.eid].sp!=null&&OPEN[g.eid].sp!==g.sp?`<div class="note" style="padding:4px 14px 0">Line move: opened ${esc(g.h)} ${fl(OPEN[g.eid].sp)} → ${fl(g.sp)}${OPEN[g.eid].to!=null&&OPEN[g.eid].to!==g.t?' · total '+OPEN[g.eid].to+' → '+g.t:''}</div>`:''}${eloOf(g)?`<div class="note" style="padding:4px 14px 0">Elo: ${esc(g.h)} ${fl(+(-eloOf(g).sp).toFixed(1))} (${Math.round(eloOf(g).ph*100)}% to win) · ratings ${esc(g.a)} ${ELO.ratings[g.a]||'—'} / ${esc(g.h)} ${ELO.ratings[g.h]||'—'}</div>`:''}<div class="note">Fair line ${esc(g.h)} ${fl(+(-E.M).toFixed(1))} · fair total ${E.T}${g.ml?' · ML '+esc(g.a)+' '+fa(g.ml[0])+' / '+esc(g.h)+' '+fa(g.ml[1]):''}${g.kal!=null?' · Kalshi '+esc(g.a)+' '+Math.round(g.kal*100)+'%':''}</div>
  ${(()=>{const o=Object.values(INJ).filter(i=>isOut(i.s)&&(i.team===g.a||i.team===g.h)&&/QB|RB|WR|TE|CB|S|FS|SS|DE|DT|LB|OT|OG|C/.test(i.pos));return o.length?`<div class="note" style="padding:6px 14px 0"><b>Out:</b> ${o.slice(0,12).map(i=>esc(i.team+' '+i.n+' ('+i.pos+')')).join(', ')}${o.length>12?' +'+(o.length-12)+' more':''}</div>`:''})()}<div class="ge">${E.out.sort((a,b)=>b.e-a.e).map(o=>{const on=SAVED.some(s=>s.id===o.id);return `<div class="gl"><span><b>${esc(o.side)}</b> ${esc(fa(o.price))} <em>${esc(o.book)}</em></span><b class="${o.e>0?'up':'dn'}">${pc(o.e)}</b><button class="sv sm ${on?'on':''}" data-save="${esc(o.id)}" aria-label="Save">${on?'★':'☆'}</button></div>`}).join('')}</div>
  ${rows?`<details class="bkd"><summary>Prices by book</summary><div class="scroll"><table class="bt"><tr><th>Book</th><th>Market</th><th>${esc(g.a)} / Over</th><th>${esc(g.h)} / Under</th></tr>${rows}</table></div></details>`:''}
  <div class="inputs two"><label>Your spread (${esc(g.h)})<input data-k="sp" type="number" step=".5" value="${esc(u.sp??'')}" placeholder="${g.sp}"></label><label>Your total<input data-k="t" type="number" step=".5" value="${esc(u.t??'')}" placeholder="${g.t}"></label></div></article>`}).join('')}
@@ -692,6 +703,7 @@ async function loadRepoData(){
  try{const r=await fetch('data/stats.json',{cache:'no-store'});if(r.ok){STATS=await r.json();injFromStats();changed=true}}catch(e){}
  try{const r=await fetch('data/odds.json',{cache:'no-store'});if(r.ok){const d=await r.json();if(d.events&&d.events.length){ingest(d.events,true);WEEK=d.week||'This week';STAMP='Odds pulled '+new Date(d.updated).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+(STATS?' · nflverse stats through week '+(STATS.last_week||'?'):'');changed=true}}}catch(e){}
  try{const r=await fetch('data/weather.json',{cache:'no-store'});if(r.ok){WX=(await r.json()).games||{};changed=true}}catch(e){}
+ try{const r=await fetch('data/elo.json',{cache:'no-store'});if(r.ok){ELO=await r.json();changed=true}}catch(e){}
  try{const r=await fetch('data/backtest.json',{cache:'no-store'});if(r.ok){BT=await r.json();changed=true}}catch(e){}
  try{const r=await fetch('data/open.json',{cache:'no-store'});if(r.ok){OPEN=await r.json();changed=true}}catch(e){}
  if(changed){fillSelects();renderAll()}liveWeather()}
@@ -706,15 +718,15 @@ async function apiOdds(q){try{return await api(q+'&bookmakers='+BOOKS)}catch(e){
 async function ensureEids(){if(GAMES.every(g=>g.eid))return;const evs=await api('events');evs.forEach(E=>{const g=GAMES.find(x=>x.a===TN[E.away_team]&&x.h===TN[E.home_team]);if(g)g.eid=E.id})}
 const cred=()=>CREDITS!=null?' · '+CREDITS+' credits left':'';
 const best=(arr,k)=>arr.filter(v=>v[k]!=null).sort((a,b)=>dec(b[k])-dec(a[k]))[0];
-async function pullLiveGame(){const st=$('#lgst');let es='';try{es=await pullEspnState();liveGame()}catch(e){es='ESPN scoreboard not reachable'}
- if(!getKey()){st.textContent=(es?'ESPN: '+es+'. ':'')+'Add your Odds API key on the Data tab to pull live prices.';return}
+async function pullLiveGame(){const st=$('#lgst'),es='';
+ if(!getKey()){st.textContent='Add your Odds API key on the Data tab to pull live prices. Enter the score and clock yourself.';return}
  try{st.textContent='Pulling prices…';await ensureEids();const g=GAMES.find(x=>x.id===$('#lg').value);if(!g||!g.eid)throw new Error('This game is not on the Odds API board.');
  const [ev2]=await apiOdds('odds?markets=h2h,spreads,totals&oddsFormat=american&eventIds='+g.eid);if(!ev2)throw new Error('No prices for this game right now.');
  const t=ingest([ev2],false);const G=GAMES.find(x=>x.id===g.id);
  const tl=med((G.bt||[]).map(v=>v.l));if(tl!=null){const at=(G.bt||[]).filter(v=>v.l===tl);$('#llt').value=tl;const o=best(at,'o'),u=best(at,'u');if(o)$('#llo').value=o.o;if(u)$('#llu').value=u.u}
  const sl=med((G.bs||[]).map(v=>v.l));if(sl!=null){const at=(G.bs||[]).filter(v=>v.l===sl);$('#lls').value=sl;const h=best(at,'ph'),a=best(at,'pa');if(h)$('#llsh').value=h.ph;if(a)$('#llsa').value=a.pa}
  const ma=best(G.bm||[],'a'),mh=best(G.bm||[],'h');if(ma)$('#llma').value=ma.a;if(mh)$('#llmh').value=mh.h;
- liveGame();st.textContent=(es?'ESPN: '+es+' · ':'')+'best prices across your books, '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'})+cred()}catch(e){st.textContent=(es?'ESPN: '+es+' · ':'')+e.message}}
+ liveGame();st.textContent='Best prices across your books, '+new Date().toLocaleTimeString([],{hour:'numeric',minute:'2-digit',second:'2-digit'})+cred()}catch(e){st.textContent=e.message}}
 async function pullLiveProp(){const st=$('#lpst');try{st.textContent='Pulling…';const x=PROPS.find(p=>p.id===$('#lp').value);if(!x)throw new Error('Pick a prop.');await ensureEids();const g=gameOf(x);if(!g||!g.eid)throw new Error('Game not found on the Odds API board.');
  const d=await apiOdds('events/'+g.eid+'/odds?markets='+MKR[x.m]+'&oddsFormat=american');const rows=[];(d.bookmakers||[]).forEach(B=>{if(!bookOK(B.title))return;(B.markets||[]).forEach(M=>(M.outcomes||[]).forEach(o=>{if(nm(o.description)===nm(x.n))rows.push({b:B.title,side:o.name,l:+o.point,p:+o.price})}))});
  if(!rows.length)throw new Error('No live line posted for '+x.n+' right now.');const L=med(rows.map(r=>r.l));const at=rows.filter(r=>r.l===L);
@@ -749,6 +761,7 @@ function renderAll(){calibrate();renderBT();renderBoard();renderProps();renderGa
 document.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(b){e.preventDefault();toggleSave(b.dataset.save)}});
 $('#bchips').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;BF=b.dataset.f;$$('#bchips button').forEach(x=>x.classList.toggle('on',x===b));renderBoard()});
 $('#minev').addEventListener('input',renderBoard);
+$('#bmode').addEventListener('click',e=>{const b=e.target.closest('button[data-m]');if(!b)return;MODE=b.dataset.m;$$('#bmode button').forEach(x=>x.classList.toggle('on',x===b));$('#bchips').style.display=MODE==='card'?'':'none';renderBoard()});
 ['#pm','#pg','#pq','#ps'].forEach(s=>$(s).addEventListener('input',renderProps));
 $('#plist').addEventListener('change',e=>{const i=e.target.closest('input[data-k]');if(!i)return;const id=i.closest('details').dataset.id;(U.p[id]=U.p[id]||{})[i.dataset.k]=i.value;saveU();renderAll();const d=$(`details[data-id="${CSS.escape(id)}"]`);if(d)d.open=true});
 $('#glist').addEventListener('change',e=>{const i=e.target.closest('input[data-k]');if(!i)return;const id=i.closest('.gm').dataset.g;(U.g[id]=U.g[id]||{})[i.dataset.k]=i.value;saveU();renderAll()});

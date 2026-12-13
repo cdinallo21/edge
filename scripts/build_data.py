@@ -475,7 +475,7 @@ def add_depth(players):
         if stamp(r) != latest.get(t):
             continue
         p = players.get(norm(r.get("player_name") or r.get("full_name") or ""))
-        rk = int(num(r.get("pos_rank") or r.get("depth_team"), 9))
+        rk = int(num(r.get("pos_rank") or r.get("depth_team") or 9))
         pos = r.get("pos_abb") or r.get("depth_position") or r.get("position") or ""
         if p and (p.get("dep") is None or rk < p["dep"]):
             p["dep"], p["dpos"] = rk, pos
