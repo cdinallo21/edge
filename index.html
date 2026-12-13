@@ -426,13 +426,17 @@ const MC={pass:['Pass yds','player_pass_yds','n'],rush:['Rush yds','player_rush_
  atd:['Anytime TD','player_anytime_td','y'],ptd:['Pass TDs','player_pass_tds','p'],rry:['Rush + rec yds','player_rush_reception_yds','n'],patt:['Pass att','player_pass_attempts','n'],
  pcmp:['Completions','player_pass_completions','n'],ratt:['Rush att','player_rush_attempts','n'],relong:['Longest reception','player_reception_longest','n'],int:['Interceptions','player_pass_interceptions','p'],
  tka:['Tackles + assists','player_tackles_assists','n'],sack:['Sacks','player_sacks','p'],kp:['Kicking points','player_kicking_points','n'],fg:['Field goals','player_field_goals','p'],
- solo:['Solo tackles','player_solo_tackles','n'],rlong:['Longest rush','player_rush_longest','n'],plong:['Longest completion','player_pass_longest_completion','n'],pry:['Pass + rush yds','player_pass_rush_yds','n'],dint:['Def. INTs','player_defensive_interceptions','p']};
+ solo:['Solo tackles','player_solo_tackles','n'],rlong:['Longest rush','player_rush_longest','n'],plong:['Longest completion','player_pass_longest_completion','n'],pry:['Pass + rush yds','player_pass_rush_yds','n'],dint:['Def. INTs','player_defensive_interceptions','p'],
+ ftd:['1st TD scorer','player_1st_td','y1'],tdo:['2+ TDs','player_tds_over','p'],rtd:['Rush TDs','player_rush_tds','p'],retd:['Receiving TDs','player_reception_tds','p'],rrtd:['Rush + rec TDs','player_rush_reception_tds','p'],
+ prrtd:['Pass + rush + rec TDs','player_pass_rush_reception_tds','p'],prry:['Pass + rush + rec yds','player_pass_rush_reception_yds','n'],ltd:['Last TD scorer','player_last_td','y1'],tds:['Touchdowns','player_tds','p'],
+ pat:['Extra points','player_pats','p'],ast:['Assists','player_assists','p'],pq1:['1Q pass yds','player_pass_yds_q1','n']};
+const LOGK={tds:'atd',rrtd:'atd',tdo:'atd',ftd:'atd',ltd:'atd'};
 const ML=Object.fromEntries(Object.entries(MC).map(([k,v])=>[k,v[0]]));
 const MK=Object.fromEntries(Object.entries(MC).map(([k,v])=>[v[1],k]));
 const MKR=Object.fromEntries(Object.entries(MK).map(([k,v])=>[v,k]));
 const DIST=m=>(MC[m]||[])[2]||'n';
 const ALLMK=Object.values(MC).map(v=>v[1]).join(',');
-const DV={pass:'pass',patt:'pass',pcmp:'pass',ptd:'pass',int:'pass',plong:'pass',pry:'pass',rush:'rush',ratt:'rush',rlong:'rush',rry:'rush',rec:'rec',recs:'rec',relong:'rec'};
+const DV={prry:'pass',pq1:'pass',rtd:'rush',retd:'rec',prrtd:'pass',pass:'pass',patt:'pass',pcmp:'pass',ptd:'pass',int:'pass',plong:'pass',pry:'pass',rush:'rush',ratt:'rush',rlong:'rush',rry:'rush',rec:'rec',recs:'rec',relong:'rec'};
 const BOOKS='fanduel,draftkings,betmgm,espnbet,fanatics,novig,bet365,williamhill_us,betrivers,hardrockbet';
 const bookOK=b=>/fanduel|draftkings|betmgm|bet365|fanatics|espn|thescore|novig|consensus/i.test(String(b).replace(/\s/g,''));
 const nm=s=>String(s).toLowerCase().replace(/[.'’]/g,'').replace(/\b(jr|sr|ii|iii|iv)\b/g,'').replace(/\s+/g,' ').trim();
@@ -452,21 +456,21 @@ const saveU=()=>sv('edge-in',U),saveS=()=>sv('edge-saved',SAVED),saveB=()=>sv('e
 
 /* ---------- models ---------- */
 const gameOf=x=>x.gid?GAMES.find(g=>g.id===x.gid):GAMES.find(g=>g.a===x.tm||g.h===x.tm);
-function statFor(x,g){if(!STATS||!STATS.players)return null;const P=STATS.players[nm(x.n)];if(!P)return null;const tm=x.tm||P.team;const logs=(P.logs&&P.logs[x.m])||[];const opp=g?(g.h===tm?g.a:g.h):null;
+function statFor(x,g){if(!STATS||!STATS.players)return null;const P=STATS.players[nm(x.n)];if(!P)return null;const tm=x.tm||P.team;const logs=(P.logs&&P.logs[LOGK[x.m]||x.m])||[];const opp=g?(g.h===tm?g.a:g.h):null;
  return{team:P.team,pos:P.pos,inj:P.inj||'',g:logs.length,avg:mean(logs),l5:logs.length>=3?mean(logs.slice(0,5)):null,last:logs.slice(0,10),dvp:opp&&STATS.dvp&&STATS.dvp[opp]?STATS.dvp[opp][DV[x.m]]:null,opp}}
-function sdOf(m,l){const F={pass:[58,.28],rush:[20,.6],rec:[18,.72],recs:[1.6,.42],patt:[5.5,.18],pcmp:[4.5,.2],ratt:[3.5,.35],rry:[24,.55],pry:[60,.27],relong:[8,.45],rlong:[5,.5],plong:[9,.3],tka:[2,.38],solo:[1.6,.42],kp:[3,.45]}[m]||[1,.5];return Math.max(F[0],F[1]*l)}
+function sdOf(m,l){const F={prry:[60,.27],pq1:[20,.35],pass:[58,.28],rush:[20,.6],rec:[18,.72],recs:[1.6,.42],patt:[5.5,.18],pcmp:[4.5,.2],ratt:[3.5,.35],rry:[24,.55],pry:[60,.27],relong:[8,.45],rlong:[5,.5],plong:[9,.3],tka:[2,.38],solo:[1.6,.42],kp:[3,.45]}[m]||[1,.5];return Math.max(F[0],F[1]*l)}
 function propModel(x){
  const g=gameOf(x),u=U.p[x.id]||{},S=statFor(x,g),tm=x.tm||(S&&(!g||S.team===g.a||S.team===g.h)?S.team:null);
  let tt=22,ts=0;if(g&&tm&&(g.h===tm||g.a===tm)){const home=g.h===tm;tt=home?g.t/2-g.sp/2:g.t/2+g.sp/2;ts=home?g.sp:-g.sp}else if(g)tt=g.t/2;
  const sd=sdOf(x.m,x.l),op=num(u.bop)??x.bop??x.o,up=num(u.bup)??x.bup??x.u;
- const D=DIST(x.m),pn=cl(x.u!=null?imp(x.o)/(imp(x.o)+imp(x.u)):imp(x.o)/1.07,.02,.98),mk=D==='p'?poisInv(Math.floor(x.l),pn):D==='y'?-Math.log(1-Math.min(pn,.97)):Math.max(0,x.l+inv(pn)*sd);
+ const D=DIST(x.m),pn=cl(D==='y1'?(x.nv??imp(x.o)/1.3):x.u!=null?imp(x.o)/(imp(x.o)+imp(x.u)):imp(x.o)/(x.m==='tdo'?1.12:1.07),.005,.98),mk=D==='p'?poisInv(Math.floor(x.l),pn):D==='y'||D==='y1'?-Math.log(1-Math.min(pn,.97)):Math.max(0,x.l+inv(pn)*sd);
  const season=num(u.s)??(S&&S.g?S.avg:(x.s?x.s[1]:null));
  const G=num(u.s)!=null?10:(S&&S.g?S.g:(x.s?x.s[0]:0));
  const l5=num(u.l5)??(S?S.l5:null);
  const low=(x.m==='pass'&&!S&&x.s&&x.s[2]!=null&&x.s[2]<150&&num(u.s)==null)||(S&&S.g<4&&num(u.s)==null);
  let base=null;if(season!=null&&!low)base=l5!=null?.55*season+.45*l5:season;else if(l5!=null)base=l5;
  const pas=/pass|patt|pcmp|rec|recs/.test(x.m)&&x.m!=='ratt';
- const env=/^(tka|solo|sack|dint)$/.test(x.m)?1:/^(kp|fg|atd|ptd)$/.test(x.m)?1+.5*(tt-22)/22:x.m==='rush'||x.m==='ratt'?1+.2*(tt-22)/22-.005*cl(ts,-14,14):1+.2*(tt-22)/22+.004*cl(ts,-14,14);
+ const env=/^(tka|solo|sack|dint)$/.test(x.m)?1:/^(kp|fg|atd|ptd|tds|rtd|retd|rrtd|prrtd|tdo|ftd|ltd|pat)$/.test(x.m)?1+.5*(tt-22)/22:x.m==='rush'||x.m==='ratt'?1+.2*(tt-22)/22-.005*cl(ts,-14,14):1+.2*(tt-22)/22+.004*cl(ts,-14,14);
  const dvr=num(u.d)??(S?S.dvp:null),dv=dvr!=null?1+(cl(dvr,1,32)-16.5)/15.5*.1:1;
  let w=0;if(base!=null)w=.35*Math.min((season!=null&&!low?G:5)/10,1)+(l5!=null?.1:0);
  const opp=g&&tm?(g.h===tm?g.a:g.h):null,IA=injAdj(x,tm,opp);if(IA.q)w*=.7;
@@ -474,7 +478,7 @@ function propModel(x){
  const US=usageEst(x,{g,tm,opp,ts});let wU=0,us=null;if(US){us=US.est*IA.m/cs.u;const sh=BTW[x.m]??.55,tot=.45*(IA.q?.7:1);wU=tot*sh*US.n;w=Math.min(w,tot*(1-sh))}
  const wM=1-w-wU,proj=Math.max(0,st!=null?wM*mkA+w*st+wU*(us??0):(1-wU)*mkA+wU*(us??0));
  const MV=moveOf(x,g);
- let pO=D==='p'?1-pois(Math.floor(x.l),Math.max(proj,.02)*(IA.q?.97:1)):D==='y'?1-Math.exp(-Math.max(proj,.005)*(IA.q?.9:1)):1-cdf((x.l-proj)/(IA.q?sd*1.12:sd));
+ let pO=D==='y1'?(()=>{const at=PROPS.find(z=>z.m==='atd'&&nm(z.n)===nm(x.n));if(!at||!base)return pn;const lam=Math.max(proj,.005),pm=imp(at.o)/1.07,pmod=1-Math.exp(-lam);return pn*cl(pmod/Math.max(pm,.01),.75,1.3)})():D==='p'?1-pois(Math.floor(x.l),Math.max(proj,.02)*(IA.q?.97:1)):D==='y'?1-Math.exp(-Math.max(proj,.005)*(IA.q?.9:1)):1-cdf((x.l-proj)/(IA.q?sd*1.12:sd));
  let hits=num(u.h);if(hits==null&&S&&S.last.length>=5)hits=S.last.filter(v=>v>x.l).length/S.last.length*10;
  if(hits!=null)pO=.8*pO+.2*((cl(hits,0,10)+1)/12);
  const dev=pO-pn,far=Math.abs(dev)>.15;pO=pn+cl(.7*dev,-.08,.08);
@@ -553,7 +557,7 @@ let PM={},SCALE=1,ELOW=0,RYW=0; // Elo and NGS RYOE showed no edge in the backte
 const BTW={pass:.2,patt:.2,pcmp:.2,rec:.75,recs:.5,rush:.85,ratt:.85}; // usage share of the stat weight, fit by the season backtest
 const sz=(p,sc)=>{const z=size(p);if(!z.u||sc==null)return z;let u=Math.max(.5,Math.round(z.u*sc*2)/2);if(sc===0)u=z.u>=1?.5:z.u;return{u,usd:+(u*BK.unit).toFixed(2)}};
 function allPlays(){PM={};const out=[];
- PROPS.forEach(x=>{const r=propModel(x);if(r.out)return;const g=r.g;out.push({id:'p:'+x.id+':'+r.side,kind:'prop',t:'Prop',x,r,label:r.D==='y'?x.n+(r.side==='Over'?' to score':' no TD'):x.n+' '+r.side+' '+x.l,mkt:ML[x.m],meta:g?g.a+' @ '+g.h+' · '+g.k:'',price:r.price,book:r.book,p:r.p,pm:r.pm,e:r.e,flag:r.flag,why:r.why,q:r.IA.q,rank:r.flag?r.e*.25:r.e})});
+ PROPS.forEach(x=>{const r=propModel(x);if(r.out)return;const g=r.g;out.push({id:'p:'+x.id+':'+r.side,kind:'prop',t:'Prop',x,r,label:r.D==='y'?x.n+(r.side==='Over'?' to score':' no TD'):r.D==='y1'?x.n+(r.side==='Over'?' '+ML[x.m].toLowerCase():' not '+ML[x.m].toLowerCase()):x.m==='tdo'?x.n+' 2+ TDs':x.n+' '+r.side+' '+x.l,mkt:ML[x.m],meta:g?g.a+' @ '+g.h+' · '+g.k:'',price:r.price,book:r.book,p:r.p,pm:r.pm,e:r.e,flag:r.flag,why:r.why,q:r.IA.q,rank:r.flag?r.e*.25:r.e})});
  GAMES.forEach(g=>gameEdges(g).out.forEach(o=>out.push({id:o.id,kind:'game',t:o.t,label:o.side,mkt:o.t==='ML'?'Moneyline':o.t,meta:g.a+' @ '+g.h+' · '+g.k,price:o.price,book:o.book,p:o.p,pm:o.pm,e:o.e,flag:o.price>400,why:o.price>400?'Longshot: small edges on big underdogs are mostly noise':'',rank:o.price>400?o.e*.25:o.e})));
  out.forEach(conf);out.sort((a,b)=>b.score-a.score);out.forEach(p=>PM[p.id]=p);return out}
 /* MySpariEdge-style confidence tiers: Elite / Strong / Good / Moderate / Pass.
@@ -566,7 +570,7 @@ function conf(p){
  else{src=Math.abs(p.p-p.pm)<.012?'price':'model';agree=.67;p.agree=''}
  p.src=src;
  const e=p.e,pr=p.p;let t='pass';
- const nSig=p.kind==='prop'?+(p.agree||'0/0').split('/')[1]:0,lowVol=p.kind==='prop'&&((p.x.m==='recs'&&p.x.l<=1.5)||(DIST(p.x.m)==='n'&&p.x.l<15)||p.x.m==='atd');
+ const nSig=p.kind==='prop'?+(p.agree||'0/0').split('/')[1]:0,lowVol=p.kind==='prop'&&((p.x.m==='recs'&&p.x.l<=1.5)||(DIST(p.x.m)==='n'&&p.x.l<15)||/^(atd|ftd|ltd|tdo|tds|rtd|retd|rrtd)$/.test(p.x.m));
  if(!p.flag&&!lowVol&&e>=.08&&pr>=.58&&agree>=.99&&nSig>=3&&src==='model'&&p.kind==='prop')t='elite';
  else if(!p.flag&&!lowVol&&e>=.05&&pr>=.55&&agree>=.66&&(p.kind!=='prop'||nSig>=2))t='strong';
  else if(!p.flag&&e>=.03)t='good';
@@ -622,10 +626,10 @@ function renderProps(){
  let L=PROPS.map(x=>({x,r:propModel(x)})).filter(({x,r})=>(!m||x.m===m)&&(!gid||(r.g&&r.g.id===gid))&&(!q||(x.n+' '+(r.tm||'')).toLowerCase().includes(q)));
  const rk=r=>r.flag?r.e*.25:r.e;
  L.sort((a,b)=>s==='gap'?Math.abs(b.r.gap)-Math.abs(a.r.gap):s==='kick'?((a.r.g?.o??9e15)-(b.r.g?.o??9e15)):rk(b.r)-rk(a.r));
- $('#plist').innerHTML=L.map(({x,r})=>{const u=U.p[x.id]||{},id='p:'+x.id+':'+r.side,on=SAVED.some(s=>s.id===id),opp=r.g&&r.tm?(r.g.h===r.tm?'vs '+r.g.a:'@ '+r.g.h):'',t=tierOf(r),z=size({...r,price:r.price});
+ $('#plist').innerHTML=L.map(({x,r})=>{const u=U.p[x.id]||{},id='p:'+x.id+':'+r.side,on=SAVED.some(s=>s.id===id),opp=r.g&&r.tm?(r.g.h===r.tm?'vs '+r.g.a:'@ '+r.g.h):'',t=PM[id]?tierOf(PM[id]):'pass',z=size({...r,price:r.price});
  const bars=r.S&&r.S.last.length?`<div class="spark" aria-label="Last ${r.S.last.length} games vs line">${[...r.S.last].reverse().map(v=>`<i class="${v>x.l?'ov':''}" style="height:${cl(v/(x.l*2)*100,4,100).toFixed(0)}%" title="${v}"></i>`).join('')}<em style="bottom:50%"></em></div><div class="note">Last ${r.S.last.length} games, oldest to newest. The line marks ${x.l}. Pink bars went over.</div>`:'';
  const bk=x.bk&&x.bk.length?`<div class="scroll"><table class="bt"><tr><th>Book</th><th>Over ${x.l}</th><th>Under</th></tr>${x.bk.map(b=>`<tr><td>${esc(b.b)}${bookOK(b.b)?'':' <span class="note">(ref only)</span>'}</td><td>${fa(b.o)}</td><td>${fa(b.u)}</td></tr>`).join('')}</table></div>`:'';
- return `<details class="pr t-${t}" data-id="${esc(x.id)}"><summary><div class="pr-m"><div class="tk-k"><span>${esc(ML[x.m])}</span><span>${esc(r.tm||'')} ${esc(opp)}</span>${r.inj?`<span class="inj">${esc(r.inj)}</span>`:''}</div><h3>${esc(x.n)} <em>${r.D==='y'?(r.side==='Over'?'to score':'no TD'):r.side+' '+x.l}</em></h3><div class="tk-s">${r.D==='y'?'Yes '+fa(x.o)+(x.u!=null?' / No '+fa(x.u):''):'O '+fa(x.o)+' / U '+fa(x.u)} · proj <b>${r.proj.toFixed(1)}</b> · ${(r.p*100).toFixed(1)}%${r.hits!=null?' · L10 hit '+Math.round(r.hits)+'/10':''}</div></div><div class="tk-r">${r.out?'<div class="tk-e" style="color:#b3261e">OUT</div>':`<div class="tk-e">${pc(r.e)}</div>${TL[t]?`<span class="tg">${TL[t]}</span>`:''}`}</div></summary>
+ return `<details class="pr t-${t}" data-id="${esc(x.id)}"><summary><div class="pr-m"><div class="tk-k"><span>${esc(ML[x.m])}</span><span>${esc(r.tm||'')} ${esc(opp)}</span>${r.inj?`<span class="inj">${esc(r.inj)}</span>`:''}</div><h3>${esc(x.n)} <em>${r.D==='y'?(r.side==='Over'?'to score':'no TD'):r.D==='y1'?ML[x.m]:x.m==='tdo'?'2+ TDs':r.side+' '+x.l}</em></h3><div class="tk-s">${r.D==='y'||r.D==='y1'?'Yes '+fa(x.o)+(x.u!=null?' / No '+fa(x.u):''):x.u==null?'Over '+fa(x.o):'O '+fa(x.o)+' / U '+fa(x.u)} · proj <b>${r.proj.toFixed(1)}</b> · ${(r.p*100).toFixed(1)}%${r.hits!=null?' · L10 hit '+Math.round(r.hits)+'/10':''}</div></div><div class="tk-r">${r.out?'<div class="tk-e" style="color:#b3261e">OUT</div>':`<div class="tk-e">${pc(r.e)}</div>${TL[t]?`<span class="tg">${TL[t]}</span>`:''}`}</div></summary>
  <div class="pd">${r.why?`<div class="tk-w">${esc(r.why)}. Books move this far for injuries, QB changes or role news. Confirm before betting.</div>`:''}${r.IA.notes.length?`<div class="injb"><b>Injury impact</b>${r.IA.notes.map(n=>`<div>${esc(n)}</div>`).join('')}<div class="note">Projection ×${r.IA.m.toFixed(3)} from injuries</div></div>`:''}${bars}
  ${r.US?`<div class="injb" style="background:var(--bg)"><b>Volume model</b><div>${Object.entries(r.US.parts).filter(e=>e[1]).map(e=>esc({plays:'Team plays',passRate:'Pass rate',teamAtt:'Team pass att',teamRush:'Team rushes',defPass:'Opp pass D ×',defRush:'Opp run D ×',wx:'Weather',tgtShare:'Target share',targets:'Proj. targets',carryShare:'Carry share',carries:'Proj. carries',snapLast:'Snap % last',qbAtt:'QB att proj.',ryoe:'NGS rush yds over exp./att',sep:'NGS separation',yacoe:'NGS YAC over exp.',iay:'NGS avg target depth',cpoe:'NGS CPOE',ttt:'NGS time to throw',role:'Depth chart',snapAvg:'Snap % avg'}[e[0]]+': '+e[1])).join(' · ')}</div><div class="note">Volume × efficiency estimate ${r.us.toFixed(1)} (${(r.wU*100).toFixed(0)}% weight)</div></div>`:''}${r.MV?`<div class="note">Opened ${r.MV.l} at ${fa(r.MV.p)} · now ${x.l}${r.MV.dl?` · line moved ${r.MV.dl>0?'up':'down'} ${Math.abs(r.MV.dl)} (market leaning ${r.MV.dl>0?'over':'under'})`:''}</div>`:''}
  <div class="kv">${[['Season avg',r.season!=null?r.season.toFixed(1):'—'],['Last 5',r.l5!=null?r.l5.toFixed(1):'—'],['Opp DvP rank',r.dvr!=null?Math.round(r.dvr)+'/32':'—'],['Team implied',r.tt.toFixed(1)],['Market est.',r.mk.toFixed(1)],['Stat est.',r.st!=null?r.st.toFixed(1):'—'],['Projection',r.proj.toFixed(1)],['Weights M/S/V',(r.wM*100).toFixed(0)+'/'+(r.w*100).toFixed(0)+'/'+(r.wU*100).toFixed(0)],['P(over)',(r.pO*100).toFixed(1)+'%'],['Fair O / U',fa(am(r.pO))+' / '+fa(am(1-r.pO))],['EV over',pc(r.eO)],['EV under',pc(r.eU)]].map(k=>`<div><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
@@ -705,13 +709,14 @@ function ingest(evs,replace){
   if(bt.length){g.bt=bt;g.t=med(bt.map(x=>x.l))}
   if(bm.length||bs.length||bt.length)ng++;
   Object.values(pp).forEach(P=>{const cnt={};P.rows.forEach(r=>cnt[r.l]=(cnt[r.l]||0)+1);const L=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
-   const ov=P.rows.filter(r=>r.l===L&&r.side==='Over'),un=P.rows.filter(r=>r.l===L&&r.side==='Under'),yes=DIST(P.m)==='y';if(!ov.length||(!un.length&&!yes))return;
+   const ov=P.rows.filter(r=>r.l===L&&r.side==='Over'),un=P.rows.filter(r=>r.l===L&&r.side==='Under'),yes=DIST(P.m)==='y'||DIST(P.m)==='y1'||P.m==='tdo';if(!ov.length||(!un.length&&!yes))return;
    const bo=[...ov].filter(r=>bookOK(r.b)).sort((a,b)=>dec(b.p)-dec(a.p))[0],bu=[...un].filter(r=>bookOK(r.b)).sort((a,b)=>dec(b.p)-dec(a.p))[0];if(!bo||(!bu&&!yes))return;
    const books=[...new Set(P.rows.filter(r=>r.l===L).map(r=>r.b))].map(b=>({b,o:(ov.find(r=>r.b===b)||{}).p,u:(un.find(r=>r.b===b)||{}).p}));
    const id=(P.n+'|'+P.m).replace(/\W/g,''),old=PROPS.find(x=>x.id===id),sp=STATS&&STATS.players?STATS.players[nm(P.n)]:null;
    const tm=old&&old.tm?old.tm:sp&&(sp.team===A||sp.team===H)?sp.team:null;
    const row={id,n:P.n,tm,gid:g.id,m:P.m,l:L,o:medAm(ov.map(r=>r.p)),u:un.length?medAm(un.map(r=>r.p)):null,bo:bo.b,bu:bu?bu.b:'—',bop:bo.p,bup:bu?bu.p:null,nb:books.length,bk:books,s:old?old.s:null};
-   if(old)Object.assign(old,row);else PROPS.push(row);np++})});
+   if(old)Object.assign(old,row);else PROPS.push(row);np++});
+  ['ftd','ltd'].forEach(m=>{const L=PROPS.filter(x=>x.m===m&&x.gid===g.id);const tot=L.reduce((t,x)=>t+imp(x.o),0);if(tot>0)L.forEach(x=>x.nv=imp(x.o)/Math.max(tot+.03,1))})});
  return{ng,np}}
 async function loadRepoData(){
  let changed=false;

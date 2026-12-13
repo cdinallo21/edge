@@ -16,7 +16,9 @@ ALL_PROPS = ("player_pass_yds,player_rush_yds,player_reception_yds,player_recept
              "player_rush_reception_yds,player_pass_attempts,player_pass_completions,player_rush_attempts,"
              "player_reception_longest,player_pass_interceptions,player_tackles_assists,player_sacks,player_kicking_points,"
              "player_field_goals,player_solo_tackles,player_rush_longest,player_pass_longest_completion,player_pass_rush_yds,"
-             "player_defensive_interceptions")  # priority order: first ones kept when credits are short
+             "player_defensive_interceptions,player_1st_td,player_tds_over,player_rush_tds,player_reception_tds,"
+             "player_rush_reception_tds,player_pass_rush_reception_tds,player_pass_rush_reception_yds,player_last_td,"
+             "player_tds,player_pats,player_assists,player_pass_yds_q1")  # priority order: first ones kept when credits are short
 PROPS = os.environ.get("PROP_MARKETS") or ALL_PROPS
 RESERVE = int(os.environ.get("CREDIT_RESERVE", "25"))
 NOW = dt.datetime.now(dt.timezone.utc)
@@ -137,6 +139,12 @@ EXTRA = {  # app market key -> value for this player-game (None = not applicable
     "solo": lambda r, pos: g2(r, "def_tackles_solo") if pos in DEF else None,
     "sack": lambda r, pos: g2(r, "def_sacks") if pos in DEF else None,
     "dint": lambda r, pos: g2(r, "def_interceptions") if pos in DEF else None,
+    "rtd": lambda r, pos: g2(r, "rushing_tds") if pos in OFF else None,
+    "retd": lambda r, pos: g2(r, "receiving_tds") if pos in OFF else None,
+    "prrtd": lambda r, pos: g2(r, "passing_tds") + g2(r, "rushing_tds") + g2(r, "receiving_tds") if pos in OFF else None,
+    "prry": lambda r, pos: g2(r, "passing_yards") + g2(r, "rushing_yards") + g2(r, "receiving_yards") if pos in OFF else None,
+    "pat": lambda r, pos: g2(r, "pat_made") if pos == "K" else None,
+    "ast": lambda r, pos: g2(r, "def_tackle_assists", "def_tackles_with_assist") if pos in DEF else None,
 }
 
 
