@@ -152,6 +152,40 @@ def pull_stats():
     print(f"stats: {len(players)} players through week {last_week}")
 
 
+TEAMS = {"Arizona Cardinals": "ARI", "Atlanta Falcons": "ATL", "Baltimore Ravens": "BAL", "Buffalo Bills": "BUF",
+         "Carolina Panthers": "CAR", "Chicago Bears": "CHI", "Cincinnati Bengals": "CIN", "Cleveland Browns": "CLE",
+         "Dallas Cowboys": "DAL", "Denver Broncos": "DEN", "Detroit Lions": "DET", "Green Bay Packers": "GB",
+         "Houston Texans": "HOU", "Indianapolis Colts": "IND", "Jacksonville Jaguars": "JAX", "Kansas City Chiefs": "KC",
+         "Las Vegas Raiders": "LV", "Los Angeles Chargers": "LAC", "Los Angeles Rams": "LAR", "Miami Dolphins": "MIA",
+         "Minnesota Vikings": "MIN", "New England Patriots": "NE", "New Orleans Saints": "NO", "New York Giants": "NYG",
+         "New York Jets": "NYJ", "Philadelphia Eagles": "PHI", "Pittsburgh Steelers": "PIT", "San Francisco 49ers": "SF",
+         "Seattle Seahawks": "SEA", "Tampa Bay Buccaneers": "TB", "Tennessee Titans": "TEN", "Washington Commanders": "WAS"}
+
+
+def pull_injuries():
+    """ESPN's public injury feed (free, no key). The app also refreshes it live in the browser."""
+    try:
+        body, _ = get("https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries")
+        d = json.loads(body)
+    except Exception as e:
+        print(f"ESPN injuries unavailable: {e}", file=sys.stderr)
+        return
+    players = {}
+    for t in d.get("injuries", []):
+        team = TEAMS.get(t.get("displayName", ""), "")
+        for i in t.get("injuries", []):
+            a = i.get("athlete", {})
+            n = a.get("displayName") or a.get("fullName")
+            if not n:
+                continue
+            players[norm(n)] = {"n": n, "s": i.get("status") or (i.get("type") or {}).get("description", ""),
+                                "pos": (a.get("position") or {}).get("abbreviation", ""), "team": team,
+                                "note": (i.get("shortComment") or "")[:160], "src": "ESPN"}
+    json.dump({"updated": NOW.isoformat(), "players": players}, open("data/injuries.json", "w"), separators=(",", ":"))
+    print(f"injuries: {len(players)} players")
+
+
 if __name__ == "__main__":
     pull_stats()
+    pull_injuries()
     pull_odds()

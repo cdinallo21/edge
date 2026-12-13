@@ -116,6 +116,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 .pr .tk-r{border-left:2px dashed var(--line)}
 .inj{color:#fff;background:#b3261e;border-radius:6px;padding:0 6px;font-weight:700}
 .pd{padding:0 14px 14px 18px;display:grid;gap:10px}
+.injb{background:light-dark(#fff4e0,#2c1d08);border-radius:10px;padding:8px 10px;font-size:13px;display:grid;gap:2px}.injb b{font-size:13px}
 .spark{height:70px;display:flex;align-items:flex-end;gap:4px;position:relative;background:var(--bg);border-radius:10px;padding:6px 8px}
 .spark i{flex:1;background:var(--dn);border-radius:3px 3px 0 0;opacity:.7}.spark i.ov{background:var(--py);opacity:1}
 .spark em{position:absolute;left:6px;right:6px;border-top:2px dashed var(--ink);opacity:.5}
@@ -173,7 +174,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 </style>
 <section class="view" id="v-live">
 <h2 class="h2">Live terminal</h2>
-<p class="note">Pull the live price from your books, or type it in. The model blends the pregame projection with the in-game pace and prices the time left. On your GitHub site, Pull grabs the best live prices across your 7 books.</p>
+<p class="note">Pull the live price from your books, or type it in. The model blends the pregame projection with the in-game pace and prices the time left. Sync pulls the score, quarter and clock from ESPN for free, plus the best live prices across your 7 books if your key is set.</p>
 <div class="two">
 <div class="panel"><h3>Game: total, spread, moneyline</h3>
 <label class="note" style="display:grid;gap:3px">Game<select id="lg"></select></label>
@@ -182,7 +183,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 <div class="f"><label>Live total<input id="llt" type="number" step=".5"></label><label>Over<input id="llo" type="number" value="-110"></label><label>Under<input id="llu" type="number" value="-110"></label></div>
 <div class="f"><label>Live spread (home)<input id="lls" type="number" step=".5"></label><label>Home price<input id="llsh" type="number" value="-110"></label><label>Away price<input id="llsa" type="number" value="-110"></label></div>
 <div class="f"><label>Away ML<input id="llma" type="number"></label><label>Home ML<input id="llmh" type="number"></label></div>
-<div class="pull"><button type="button" id="lgpull">Pull live prices</button><label><input type="checkbox" id="lgauto"> Auto every 60s</label></div><div class="note" id="lgst"></div>
+<div class="pull"><button type="button" id="lgpull">Sync score + live prices</button><label><input type="checkbox" id="lgauto"> Auto every 60s</label></div><div class="note" id="lgst"></div>
 <div class="out" id="lgo"></div></div>
 <div class="panel"><h3>Player prop</h3>
 <label class="note" style="display:grid;gap:3px">Prop (prefills the pregame projection)<select id="lp"></select></label>
