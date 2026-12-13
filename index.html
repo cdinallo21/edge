@@ -776,7 +776,8 @@ function renderBT(){const el=$('#btp');if(!el)return;if(!BT||!BT.props){el.inner
  el.innerHTML=`<p class="note">Walk-forward on ${BT.season}, weeks ${BT.start_week}+: ${BT.rows.player_weeks.toLocaleString()} player-games, ${G.n} graded games. Generated ${new Date(BT.generated).toLocaleDateString()}.</p><div class="scroll"><table class="bt"><tr><th>Market</th><th>n</th><th>Error: season avg</th><th>Error: Edge blend</th><th>Better by</th><th>Volume share</th></tr>${Object.entries(P).map(([m,v])=>`<tr><td>${nm2[m]||m}</td><td>${v.n}</td><td>${v.mae.season}</td><td>${v.mae.blend}</td><td>${((1-v.mae.blend/v.mae.season)*100).toFixed(1)}%</td><td>${Math.round(v.best_usage_weight_vs_form*100)}%</td></tr>`).join('')}</table></div>
  <p class="note">Games: closing-spread residual SD ${G.spread_residual_sd}, totals SD ${G.total_residual_sd}. Home covered ${G.home_cover_pct}%, overs ${G.over_pct}%. Moneyline-vs-spread rule ${G.ml_vs_spread_rule?G.ml_vs_spread_rule.win_pct+'% ('+G.ml_vs_spread_rule['roi_at_-110']+'% ROI)':'n/a'}.</p>`}
 function renderSrc(){$('#srcs').innerHTML=`<p>${esc(STAMP)}</p><ul>`+SRC.map(s=>`<li><b>${esc(s[0])}</b>: <a href="${esc(s[2])}">${esc(s[1])}</a></li>`).join('')+'</ul>'+(STATS?'<p>nflverse player stats, defense vs. position and injury reports are loaded.</p>':'<p>On your GitHub site, a scheduled job fills in odds from your 7 books plus nflverse game logs, defense vs. position and injuries.</p>')}
-function calibrate(){CALON=false;const by={};PROPS.forEach(x=>{const r=propModel(x);if(r.out)return;const b=by[x.m]=by[x.m]||{u:[],s:[]};if(r.rawU)b.u.push(r.rawU/Math.max(r.mk,.1));if(r.rawS)b.s.push(r.rawS/Math.max(r.mk,.1))});CAL={};for(const m in by){CAL[m]={u:by[m].u.length>=8?med(by[m].u):1,s:by[m].s.length>=8?med(by[m].s):1}}CALON=true}
+function calibrate(){CALON=false;const by={};PROPS.forEach(x=>{const r=propModel(x);if(r.out)return;const b=by[x.m]=by[x.m]||{u:[],s:[]};if(r.rawU)b.u.push([r.rawU,r.mk]);if(r.rawS)b.s.push([r.rawS,r.mk])});const ros=a=>{if(a.length<8)return 1;const cut=med(a.map(v=>v[1]));const t=a.filter(v=>v[1]>=cut);const f=t.reduce((x,v)=>x+v[0],0)/Math.max(t.reduce((x,v)=>x+v[1],0),.1);return cl(f,.8,1.2)};
+ CAL={};for(const m in by){CAL[m]={u:ros(by[m].u),s:ros(by[m].s)}}CALON=true}
 function renderAll(){calibrate();renderBT();renderBoard();renderProps();renderGames();renderSaved();liveGame();liveProp();stale();tools();renderSrc()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(b){e.preventDefault();toggleSave(b.dataset.save)}});
 $('#bchips').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;BF=b.dataset.f;$$('#bchips button').forEach(x=>x.classList.toggle('on',x===b));renderBoard()});
@@ -808,6 +809,7 @@ function route(){const h=location.hash.slice(1),v=V.includes(h)?h:'board';$$('se
 window.addEventListener('hashchange',()=>{route();window.scrollTo(0,0)});
 fillSelects();if(GAMES.some(g=>g.id==='KC-CIN'))$('#lg').value='KC-CIN';fillLG();$('#las').value=10;$('#lhs').value=7;
 const ch=PROPS.find(x=>x.n==="Ja'Marr Chase");if(ch){$('#lp').value=ch.id;fillLP();$('#lpc').value=41;$('#lpl').value=95.5}
+window.EDGE={props:()=>PROPS,games:()=>GAMES,stats:()=>STATS,propModel,gameEdges,allPlays,size,sz,imp,am,ev,pois,cdf,nm,inj:()=>INJ,gameOf};
 renderAll();route();loadRepoData().then(loadInjuries);setInterval(loadInjuries,600000);
 }
 
