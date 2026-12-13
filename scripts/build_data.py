@@ -11,7 +11,7 @@ import csv, datetime as dt, io, json, os, sys, urllib.error, urllib.parse, urlli
 from collections import defaultdict
 
 KEY = os.environ.get("ODDS_API_KEY", "").strip()
-BOOKS = os.environ.get("BOOKS", "fanduel,draftkings,betmgm,espnbet,fanatics,novig,bet365")
+BOOKS = os.environ.get("BOOKS", "fanduel,draftkings,betmgm,espnbet,fanatics,novig,bet365")  # ESPN BET now returns as "theScore Bet"
 PROPS = os.environ.get("PROP_MARKETS", "player_pass_yds,player_rush_yds,player_reception_yds,player_receptions")
 NOW = dt.datetime.now(dt.timezone.utc)
 SEASON = int(os.environ.get("SEASON") or (NOW.year if NOW.month >= 8 else NOW.year - 1))
