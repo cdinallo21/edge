@@ -68,6 +68,8 @@ def pull_odds():
                 tgt["markets"] += b["markets"]
             else:
                 ev["bookmakers"].append(b)
+    track_openers(events)
+    pull_weather(events)
     out = {"updated": NOW.isoformat(), "remaining": remaining, "events": events}
     json.dump(out, open("data/odds.json", "w"), separators=(",", ":"))
     print(f"odds: {len(events)} events, credits left {remaining}")
@@ -147,7 +149,13 @@ def pull_stats():
                 p = players.get(norm(r.get("full_name", "")))
                 if p:
                     p["inj"] = r["report_status"]
-    out = {"updated": NOW.isoformat(), "season": SEASON, "last_week": last_week, "players": players, "dvp": dvp}
+    league = player_usage(rows, players)
+    add_snaps(players)
+    teams, tl = pull_team_and_usage()
+    if tl:
+        league.update(tl)
+    out = {"updated": NOW.isoformat(), "season": SEASON, "last_week": last_week, "players": players, "dvp": dvp,
+           "teams": teams or {}, "league": league}
     json.dump(out, open("data/stats.json", "w"), separators=(",", ":"))
     print(f"stats: {len(players)} players through week {last_week}")
 
@@ -183,6 +191,194 @@ def pull_injuries():
                                 "note": (i.get("shortComment") or "")[:160], "src": "ESPN"}
     json.dump({"updated": NOW.isoformat(), "players": players}, open("data/injuries.json", "w"), separators=(",", ":"))
     print(f"injuries: {len(players)} players")
+
+
+# ---------------------------------------------------------------- advanced inputs
+STADIUM = {  # home team: (lat, lon, roof)  roof: outdoor | dome (fixed or usually-closed retractable/canopy)
+    "ARI": (33.528, -112.263, "dome"), "ATL": (33.755, -84.401, "dome"), "BAL": (39.278, -76.623, "outdoor"),
+    "BUF": (42.774, -78.787, "outdoor"), "CAR": (35.226, -80.853, "outdoor"), "CHI": (41.862, -87.617, "outdoor"),
+    "CIN": (39.095, -84.516, "outdoor"), "CLE": (41.506, -81.700, "outdoor"), "DAL": (32.748, -97.093, "dome"),
+    "DEN": (39.744, -105.020, "outdoor"), "DET": (42.340, -83.046, "dome"), "GB": (44.501, -88.062, "outdoor"),
+    "HOU": (29.685, -95.411, "dome"), "IND": (39.760, -86.164, "dome"), "JAX": (30.324, -81.637, "outdoor"),
+    "KC": (39.049, -94.484, "outdoor"), "LV": (36.091, -115.184, "dome"), "LAC": (33.953, -118.339, "dome"),
+    "LAR": (33.953, -118.339, "dome"), "MIA": (25.958, -80.239, "outdoor"), "MIN": (44.974, -93.258, "dome"),
+    "NE": (42.091, -71.264, "outdoor"), "NO": (29.951, -90.081, "dome"), "NYG": (40.813, -74.074, "outdoor"),
+    "NYJ": (40.813, -74.074, "outdoor"), "PHI": (39.901, -75.168, "outdoor"), "PIT": (40.447, -80.016, "outdoor"),
+    "SF": (37.403, -121.970, "outdoor"), "SEA": (47.595, -122.332, "outdoor"), "TB": (27.976, -82.503, "outdoor"),
+    "TEN": (36.166, -86.771, "outdoor"), "WAS": (38.908, -76.864, "outdoor")}
+
+
+def read_gz_csv(url):
+    import gzip
+    try:
+        body, _ = get(url)
+        return csv.DictReader(io.StringIO(gzip.decompress(body).decode("utf-8")))
+    except Exception as e:
+        print(f"  {url}: {e}", file=sys.stderr)
+        return []
+
+
+def tm(t):
+    return FIX.get(t, t)
+
+
+def pull_team_and_usage():
+    """Team pace, pass rate, PROE and defensive efficiency from play-by-play; player usage + efficiency."""
+    rel = "https://github.com/nflverse/nflverse-data/releases/download/"
+    off = defaultdict(lambda: defaultdict(float))
+    dfn = defaultdict(lambda: defaultdict(float))
+    games_o, games_d = defaultdict(set), defaultdict(set)
+    lg = defaultdict(float)
+    n = 0
+    for r in read_gz_csv(rel + f"pbp/play_by_play_{SEASON}.csv.gz"):
+        if r.get("season_type", "REG") not in ("REG", "POST"):
+            continue
+        pt = r.get("play_type")
+        if pt not in ("pass", "run"):
+            continue
+        n += 1
+        o, d, wk = tm(r.get("posteam", "")), tm(r.get("defteam", "")), r.get("week")
+        games_o[o].add(wk); games_d[d].add(wk)
+        yds, epa = num(r.get("yards_gained")), num(r.get("epa"))
+        isp = pt == "pass"
+        off[o]["plays"] += 1; dfn[d]["plays"] += 1
+        k = "db" if isp else "ru"
+        off[o][k] += 1; dfn[d][k] += 1
+        dfn[d][k + "_yds"] += yds; dfn[d][k + "_epa"] += epa
+        lg[k] += 1; lg[k + "_yds"] += yds
+        wp, q = num(r.get("wp")), int(num(r.get("qtr")))
+        if r.get("pass_oe") not in (None, "", "NA") and 0.2 <= wp <= 0.8 and q <= 3:
+            off[o]["proe_s"] += num(r.get("pass_oe")); off[o]["proe_n"] += 1
+    if not n:
+        print("no pbp; skipping team model inputs", file=sys.stderr)
+        return None, None
+    teams = {}
+    for t in set(off) | set(dfn):
+        go, gd = max(len(games_o[t]), 1), max(len(games_d[t]), 1)
+        a, b = off[t], dfn[t]
+        teams[t] = {"ppg": round(a["plays"] / go, 1), "pr": round(a["db"] / max(a["plays"], 1), 3),
+                    "proe": round(a["proe_s"] / a["proe_n"], 2) if a["proe_n"] else 0,
+                    "dppg": round(b["plays"] / gd, 1), "ypd": round(b["db_yds"] / max(b["db"], 1), 2),
+                    "ypc": round(b["ru_yds"] / max(b["ru"], 1), 2),
+                    "epa_p": round(b["db_epa"] / max(b["db"], 1), 3), "epa_r": round(b["ru_epa"] / max(b["ru"], 1), 3)}
+    league = {"ypd": round(lg["db_yds"] / max(lg["db"], 1), 2), "ypc_def": round(lg["ru_yds"] / max(lg["ru"], 1), 2),
+              "ppg": round(sum(v["ppg"] for v in teams.values()) / len(teams), 1)}
+    return teams, league
+
+
+def player_usage(rows, players):
+    """Adds per-player usage shares (recent first) and season efficiency to the players dict."""
+    team_car = defaultdict(float)
+    for r in rows:
+        team_car[(tm(r.get("team") or r.get("recent_team") or ""), r.get("week"))] += num(r.get("carries"))
+    lg = defaultdict(float)
+    for r in rows:  # rows sorted newest week first
+        p = players.get(norm(r.get("player_display_name") or r.get("player_name") or ""))
+        if not p:
+            continue
+        t, wk = tm(r.get("team") or r.get("recent_team") or ""), r.get("week")
+        u = p.setdefault("u", {"tsh": [], "csh": [], "snp": []})
+        e = p.setdefault("e", defaultdict(float))
+        tg, car = num(r.get("targets")), num(r.get("carries"))
+        if r.get("target_share") not in (None, "", "NA"):
+            u["tsh"].append(round(num(r.get("target_share")), 3))
+        tc = team_car[(t, wk)]
+        if tc:
+            u["csh"].append(round(car / tc, 3))
+        e["tgt"] += tg; e["rec"] += num(r.get("receptions")); e["recyd"] += num(r.get("receiving_yards"))
+        e["car"] += car; e["ruyd"] += num(r.get("rushing_yards"))
+        e["att"] += num(r.get("attempts")); e["cmp"] += num(r.get("completions")); e["payd"] += num(r.get("passing_yards"))
+        for k in ("tgt", "rec", "recyd", "car", "ruyd", "att", "cmp", "payd"):
+            lg[k] += num(r.get({"tgt": "targets", "rec": "receptions", "recyd": "receiving_yards", "car": "carries",
+                                 "ruyd": "rushing_yards", "att": "attempts", "cmp": "completions",
+                                 "payd": "passing_yards"}[k]))
+    for p in players.values():
+        e = p.pop("e", None)
+        if e:
+            p["eff"] = {"tgt": e["tgt"], "car": e["car"], "att": e["att"],
+                        "ypt": round(e["recyd"] / e["tgt"], 2) if e["tgt"] else None,
+                        "cr": round(e["rec"] / e["tgt"], 3) if e["tgt"] else None,
+                        "ypc": round(e["ruyd"] / e["car"], 2) if e["car"] else None,
+                        "ypa": round(e["payd"] / e["att"], 2) if e["att"] else None,
+                        "cmp": round(e["cmp"] / e["att"], 3) if e["att"] else None}
+    return {"ypt": round(lg["recyd"] / max(lg["tgt"], 1), 2), "cr": round(lg["rec"] / max(lg["tgt"], 1), 3),
+            "ypc": round(lg["ruyd"] / max(lg["car"], 1), 2), "ypa": round(lg["payd"] / max(lg["att"], 1), 2),
+            "cmp": round(lg["cmp"] / max(lg["att"], 1), 3)}
+
+
+def add_snaps(players):
+    rel = "https://github.com/nflverse/nflverse-data/releases/download/"
+    rows = read_csv([rel + f"snap_counts/snap_counts_{SEASON}.csv"])
+    rows.sort(key=lambda r: int(num(r.get("week"))), reverse=True)
+    for r in rows:
+        p = players.get(norm(r.get("player", "")))
+        if p and r.get("offense_pct") not in (None, "", "NA"):
+            v = num(r["offense_pct"])
+            p.setdefault("u", {"tsh": [], "csh": [], "snp": []})["snp"].append(round(v / 100 if v > 1.5 else v, 3))
+
+
+def pull_weather(events):
+    """Kickoff-hour forecast (Open-Meteo, free, no key) for outdoor stadiums."""
+    out = {}
+    for ev in events:
+        A, H = TEAMS.get(ev["away_team"]), TEAMS.get(ev["home_team"])
+        if not A or not H or H not in STADIUM:
+            continue
+        lat, lon, roof = STADIUM[H]
+        key = f"{A}-{H}"
+        rec = {"lat": lat, "lon": lon, "roof": roof, "t": ev["commence_time"]}
+        if roof == "outdoor":
+            try:
+                day = ev["commence_time"][:10]
+                q = urllib.parse.urlencode({"latitude": lat, "longitude": lon, "hourly": "temperature_2m,wind_speed_10m,wind_gusts_10m,precipitation",
+                                            "wind_speed_unit": "mph", "temperature_unit": "fahrenheit", "precipitation_unit": "inch",
+                                            "timezone": "UTC", "start_date": day, "end_date": day})
+                d = json.loads(get("https://api.open-meteo.com/v1/forecast?" + q)[0])
+                hrs = d["hourly"]["time"]
+                i = min(range(len(hrs)), key=lambda j: abs(dt.datetime.fromisoformat(hrs[j] + "+00:00") - dt.datetime.fromisoformat(ev["commence_time"].replace("Z", "+00:00"))))
+                rec.update({"temp": d["hourly"]["temperature_2m"][i], "wind": d["hourly"]["wind_speed_10m"][i],
+                            "gust": d["hourly"]["wind_gusts_10m"][i], "precip": d["hourly"]["precipitation"][i]})
+            except Exception as e:
+                print(f"  weather {key}: {e}", file=sys.stderr)
+        out[key] = rec
+    json.dump({"updated": NOW.isoformat(), "games": out}, open("data/weather.json", "w"), separators=(",", ":"))
+    print(f"weather: {len(out)} games")
+
+
+def track_openers(events):
+    """First line we saw for each game market and prop, so the app can show line movement (steam)."""
+    path = "data/open.json"
+    try:
+        op = json.load(open(path))
+    except Exception:
+        op = {}
+    import statistics as st
+    live = set()
+    for ev in events:
+        eid = ev["id"]; live.add(eid)
+        sp, to, mlh, props = [], [], [], defaultdict(list)
+        for b in ev.get("bookmakers", []):
+            for m in b.get("markets", []):
+                for o in m.get("outcomes", []):
+                    if m["key"] == "spreads" and o["name"] == ev["home_team"] and o.get("point") is not None:
+                        sp.append(o["point"])
+                    elif m["key"] == "totals" and o["name"] == "Over" and o.get("point") is not None:
+                        to.append(o["point"])
+                    elif m["key"] == "h2h" and o["name"] == ev["home_team"]:
+                        mlh.append(o["price"])
+                    elif m["key"].startswith("player_") and o.get("point") is not None and o["name"] == "Over":
+                        props[f"{norm(o.get('description', ''))}|{m['key']}"].append((o["point"], o["price"]))
+        e = op.setdefault(eid, {"t": ev["commence_time"], "first": NOW.isoformat(), "p": {}})
+        if sp and "sp" not in e: e["sp"] = st.median(sp)
+        if to and "to" not in e: e["to"] = st.median(to)
+        if mlh and "ml" not in e: e["ml"] = st.median(mlh)
+        for k, v in props.items():
+            if k not in e["p"]:
+                e["p"][k] = [st.median([x[0] for x in v]), st.median([x[1] for x in v])]
+    cutoff = (NOW - dt.timedelta(days=3)).isoformat()
+    op = {k: v for k, v in op.items() if k in live or v.get("t", "") > cutoff}
+    json.dump(op, open(path, "w"), separators=(",", ":"))
+    print(f"openers: {len(op)} events tracked")
 
 
 if __name__ == "__main__":

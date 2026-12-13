@@ -34,7 +34,7 @@ const TN={'Arizona Cardinals':'ARI','Atlanta Falcons':'ATL','Baltimore Ravens':'
 
 let PROPS=RAW.map(r=>({id:(r[0]+'|'+r[2]).replace(/\W/g,''),n:r[0],tm:r[1],m:r[2],l:r[3],o:r[4],u:r[5],bo:r[6],bu:r[7],nb:r[8],s:r[9]}));
 let STATS=null,STAMP='Snapshot · props Fri Dec 11, 11:22 PM ET · games Dec 10–11 · season stats through Week 13',WEEK='Week 14',CREDITS=null;
-let INJ={},INJT='';
+let INJ={},INJT='',WX={},OPEN={};
 const isOut=s=>/^(out|injured reserve|ir\b|doubtful|suspended|pup|reserve)/i.test(String(s||''));
 const isQ=s=>/questionable/i.test(String(s||''));
 const injOf=n=>INJ[nm(n)]||null;
@@ -63,20 +63,23 @@ function propModel(x){
  const dvr=num(u.d)??(S?S.dvp:null),dv=dvr!=null?1+(cl(dvr,1,32)-16.5)/15.5*.1:1;
  let w=0;if(base!=null)w=.35*Math.min((season!=null&&!low?G:5)/10,1)+(l5!=null?.1:0);
  const opp=g&&tm?(g.h===tm?g.a:g.h):null,IA=injAdj(x,tm,opp);if(IA.q)w*=.7;
- const st=base!=null?base*env*dv*IA.m:null,mkA=mk*(1+(IA.m-1)*.5),proj=st!=null?w*st+(1-w)*mkA:mkA;
+ const st=base!=null?base*env*dv*IA.m:null,mkA=mk*(1+(IA.m-1)*.5);
+ const US=usageEst(x,{g,tm,opp,ts});let wU=0,us=null;if(US){us=US.est*IA.m;wU=.25*US.n*(IA.q?.7:1);w=Math.min(w,.2)}
+ const wM=1-w-wU,proj=st!=null?wM*mkA+w*st+wU*(us??0):(1-wU)*mkA+wU*(us??0);
+ const MV=moveOf(x,g);
  let pO=1-cdf((x.l-proj)/(IA.q?sd*1.12:sd));
  let hits=num(u.h);if(hits==null&&S&&S.last.length>=5)hits=S.last.filter(v=>v>x.l).length/S.last.length*10;
  if(hits!=null)pO=.8*pO+.2*((cl(hits,0,10)+1)/12);
  const eO=ev(pO,op),eU=ev(1-pO,up),over=eO>=eU;
  const gap=season!=null&&!low?(season-x.l)/x.l:0,inj=IA.status,out=IA.out;
  const why=out?'Listed '+inj:Math.abs(gap)>.15?'Line '+Math.abs(gap*100).toFixed(0)+'% '+(gap>0?'below':'above')+' season avg':'';
- return{g,S,tm,tt,ts,sd,op,up,pn,mk,season,low,l5,base,env,dvr,dv,w,st,proj,pO,eO,eU,hits,inj,side:over?'Over':'Under',p:over?pO:1-pO,pm:over?pn:1-pn,e:over?eO:eU,price:over?op:up,book:over?x.bo:x.bu,gap,flag:!!why,why,IA,out,opp}}
+ return{g,S,tm,tt,ts,sd,op,up,pn,mk,season,low,l5,base,env,dvr,dv,w,st,proj,pO,eO,eU,hits,inj,side:over?'Over':'Under',p:over?pO:1-pO,pm:over?pn:1-pn,e:over?eO:eU,price:over?op:up,book:over?x.bo:x.bu,gap,flag:!!why,why,IA,out,opp,US,us,wU,wM,MV}}
 const nvH=g=>{const a=imp(g.ml[0]),h=imp(g.ml[1]);return h/(a+h)};
 function fairHome(g){const u=U.g[g.id]||{};if(num(u.sp)!=null)return cdf(-num(u.sp)/13.5);
- const P=[];if(g.ml)P.push([nvH(g),.4]);if(g.kal!=null)P.push([1-g.kal,.35]);P.push([cdf(-g.sp/13.5),.25]);
+ const P=[];if(g.ml)P.push([nvH(g),.4]);if(g.kal!=null)P.push([1-g.kal,.35]);const nv=(g.bm||[]).find(v=>/novig/i.test(v.b)&&v.a!=null&&v.h!=null);if(nv&&g.kal==null){const a=imp(nv.a),h=imp(nv.h);P.push([h/(a+h),.35])}P.push([cdf(-g.sp/13.5),.25]);
  const w=P.reduce((s,p)=>s+p[1],0);return P.reduce((s,p)=>s+p[0]*p[1],0)/w}
 function gameEdges(g){
- const u=U.g[g.id]||{},pH=fairHome(g),M=num(u.sp)!=null?-num(u.sp):.5*13.5*inv(pH)+.5*(-g.sp),T=num(u.t)??g.t,out=[];
+ const u=U.g[g.id]||{},pH=fairHome(g),M=num(u.sp)!=null?-num(u.sp):.5*13.5*inv(pH)+.5*(-g.sp),WG=wxOf(g),T=num(u.t)??+(g.t*(1+(WG.tot-1)*.5)).toFixed(1),out=[];
  const ven=[...(g.bm||[]).filter(v=>bookOK(v.b))];if(!ven.length&&g.ml)ven.push({b:'Consensus',a:g.ml[0],h:g.ml[1]});
  const mAH=g.ml?nvH(g):null;
  for(const sd of['a','h']){const v=ven.filter(v=>v[sd]!=null).sort((x,y)=>dec(y[sd])-dec(x[sd]))[0];if(!v)continue;const p=sd==='h'?pH:1-pH;out.push({t:'ML',side:g[sd]+' ML',price:v[sd],book:v.b,p,pm:mAH!=null?(sd==='h'?mAH:1-mAH):imp(v[sd])/1.045,e:ev(p,v[sd])})}
@@ -84,7 +87,7 @@ function gameEdges(g){
  for(const sd of['a','h']){let B=null;for(const v of sb){const pr=sd==='a'?v.pa:v.ph;if(pr==null)continue;const ph=cdf((M+v.l)/13.5),p=sd==='h'?ph:1-ph,e=ev(p,pr);if(!B||e>B.e)B={t:'Spread',side:sd==='h'?g.h+' '+fl(v.l):g.a+' '+fl(-v.l),price:pr,book:v.b,p,pm:imp(pr)/1.045,e}}if(B)out.push(B)}
  const tb=[{b:'Consensus',l:g.t,o:-110,u:-110},...(g.bt||[]).filter(v=>bookOK(v.b))];
  for(const sd of['o','u']){let B=null;for(const v of tb){if(v[sd]==null)continue;const po=1-cdf((v.l-T)/10.5),p=sd==='o'?po:1-po,e=ev(p,v[sd]);if(!B||e>B.e)B={t:'Total',side:(sd==='o'?'Over ':'Under ')+v.l,price:v[sd],book:v.b,p,pm:imp(v[sd])/1.045,e}}if(B)out.push(B)}
- out.forEach(o=>{o.id='g:'+g.id+':'+o.t+':'+o.side;o.g=g});return{pH,M,T,out}}
+ out.forEach(o=>{o.id='g:'+g.id+':'+o.t+':'+o.side;o.g=g});return{pH,M,T,out,WG}}
 
 /* ---------- injuries ---------- */
 function teamAvgs(team,mk){const L=[];if(STATS&&STATS.players){for(const k in STATS.players){const P=STATS.players[k];if(P.team!==team)continue;const lg=P.logs&&P.logs[mk];if(lg&&lg.length>=2)L.push({n:P.n,k,avg:mean(lg),pos:P.pos})}}else PROPS.forEach(x=>{if(x.tm===team&&x.m===mk&&x.s)L.push({n:x.n,k:nm(x.n),avg:x.s[1]})});return L}
@@ -113,6 +116,33 @@ async function pullEspnState(){const g=GAMES.find(x=>x.id===$('#lg').value);if(!
  for(const E of d.events||[]){const C=(E.competitions||[])[0];if(!C)continue;const tm={};(C.competitors||[]).forEach(c=>tm[c.homeAway]={ab:TN[c.team&&c.team.displayName],sc:c.score});if(tm.home&&tm.away&&tm.home.ab===g.h&&tm.away.ab===g.a){
   $('#las').value=tm.away.sc??0;$('#lhs').value=tm.home.sc??0;const st=C.status||E.status||{};const per=st.period||1;$('#lq').value=Math.min(per,5);$('#lc').value=st.displayClock||'15:00';
   return (st.type&&st.type.shortDetail)||''}}return'Not on ESPN\'s scoreboard right now'}
+
+/* ---------- weather, usage, movement ---------- */
+function wxOf(g){const w=g&&WX[g.a+'-'+g.h];if(!w||w.roof!=='outdoor'||w.wind==null)return{pass:1,att:1,rush:1,tot:1,txt:w&&w.roof==='dome'?'Indoors':''};
+ const v=w.wind;let pass=v>=25?.81:v>=20?.88:v>=15?.93:v>=10?.97:1,att=v>=20?.94:v>=15?.97:1,rush=v>=15?1.03:1,tot=v>=25?.85:v>=20?.91:v>=15?.95:v>=10?.98:1;
+ if(w.temp!=null&&w.temp<=32){pass*=.95;rush*=1.04}if(w.precip!=null&&w.precip>=.1){pass*=.95;rush*=1.02;tot*=.97}
+ return{pass,att,rush,tot,txt:Math.round(v)+' mph wind'+(w.gust?' (gusts '+Math.round(w.gust)+')':'')+(w.temp!=null?' · '+Math.round(w.temp)+'°F':'')+(w.precip>=.1?' · precip':'')}}
+const w4=a=>a&&a.length?(a.length>=4?.6*mean(a.slice(0,4))+.4*mean(a):mean(a)):null;
+const rg=(v,l,n,k)=>v==null||l==null?l:(v*n+l*k)/(n+k);
+function usageEst(x,r){
+ if(!STATS||!STATS.teams||!STATS.league||!r.tm)return null;const P=STATS.players[nm(x.n)];if(!P||!P.eff)return null;
+ const T=STATS.teams,L=STATS.league,to=T[r.tm],dn=r.opp?T[r.opp]:null;if(!to)return null;
+ const W=wxOf(r.g),plays=dn?.5*to.ppg+.5*dn.dppg:to.ppg,pr=cl(to.pr+.006*cl(r.ts,-14,14),.42,.72);
+ const att=plays*pr*.93*W.att,rush=plays*(1-pr),E=P.eff,U=P.u||{};
+ const dP=dn&&L.ypd?Math.pow(dn.ypd/L.ypd,.75):1,dR=dn&&L.ypc_def?Math.pow(dn.ypc/L.ypc_def,.75):1;
+ const tsh=w4(U.tsh),csh=w4(U.csh),parts={plays:plays.toFixed(1),passRate:(pr*100).toFixed(0)+'%',teamAtt:att.toFixed(1),teamRush:rush.toFixed(1),defPass:dP.toFixed(2),defRush:dR.toFixed(2),wx:W.txt};
+ let est=null,n=0;const pa=P.logs&&P.logs.patt&&P.logs.patt.length>=3?mean(P.logs.patt.slice(0,6))*W.att:null,qa=pa!=null?.5*att+.5*pa:att;if(pa!=null)parts.qbAtt=qa.toFixed(1);
+ if(x.m==='pass'){est=qa*rg(E.ypa,L.ypa,E.att,150)*dP*W.pass;n=E.att/30}
+ else if(x.m==='patt'){est=qa;n=E.att/30}
+ else if(x.m==='pcmp'){est=qa*rg(E.cmp,L.cmp,E.att,150);n=E.att/30}
+ else if((x.m==='rec'||x.m==='recs')&&tsh!=null){const tg=att*tsh;parts.tgtShare=(tsh*100).toFixed(1)+'%';parts.targets=tg.toFixed(1);
+  est=x.m==='rec'?tg*rg(E.ypt,L.ypt,E.tgt,40)*dP*W.pass:tg*rg(E.cr,L.cr,E.tgt,40);n=E.tgt/40}
+ else if((x.m==='rush'||x.m==='ratt')&&csh!=null){const c=rush*csh;parts.carryShare=(csh*100).toFixed(1)+'%';parts.carries=c.toFixed(1);
+  est=x.m==='rush'?c*rg(E.ypc,L.ypc,E.car,60)*dR*W.rush:c;n=E.car/60}
+ if(est==null||!isFinite(est))return null;
+ const sn=U.snp&&U.snp.length?{last:U.snp[0],avg:mean(U.snp)}:null;if(sn){parts.snapLast=(sn.last*100).toFixed(0)+'%';parts.snapAvg=(sn.avg*100).toFixed(0)+'%'}
+ return{est,parts,n:Math.min(n,1)}}
+function moveOf(x,g){if(!g||!g.eid||!OPEN[g.eid])return null;const o=OPEN[g.eid].p&&OPEN[g.eid].p[nm(x.n)+'|'+MKR[x.m]];if(!o)return null;return{l:o[0],p:o[1],dl:+(x.l-o[0]).toFixed(1)}}
 
 /* ---------- plays + sizing ---------- */
 let PM={};
@@ -153,7 +183,8 @@ function renderProps(){
  const bk=x.bk&&x.bk.length?`<div class="scroll"><table class="bt"><tr><th>Book</th><th>Over ${x.l}</th><th>Under</th></tr>${x.bk.map(b=>`<tr><td>${esc(b.b)}</td><td>${fa(b.o)}</td><td>${fa(b.u)}</td></tr>`).join('')}</table></div>`:'';
  return `<details class="pr t-${t}" data-id="${esc(x.id)}"><summary><div class="pr-m"><div class="tk-k"><span>${esc(ML[x.m])}</span><span>${esc(r.tm||'')} ${esc(opp)}</span>${r.inj?`<span class="inj">${esc(r.inj)}</span>`:''}</div><h3>${esc(x.n)} <em>${r.side} ${x.l}</em></h3><div class="tk-s">O ${fa(x.o)} / U ${fa(x.u)} · proj <b>${r.proj.toFixed(1)}</b> · ${(r.p*100).toFixed(1)}%${r.hits!=null?' · L10 hit '+Math.round(r.hits)+'/10':''}</div></div><div class="tk-r">${r.out?'<div class="tk-e" style="color:#b3261e">OUT</div>':`<div class="tk-e">${pc(r.e)}</div>${TL[t]?`<span class="tg">${TL[t]}</span>`:''}`}</div></summary>
  <div class="pd">${r.why?`<div class="tk-w">${esc(r.why)}. Books move this far for injuries, QB changes or role news. Confirm before betting.</div>`:''}${r.IA.notes.length?`<div class="injb"><b>Injury impact</b>${r.IA.notes.map(n=>`<div>${esc(n)}</div>`).join('')}<div class="note">Projection ×${r.IA.m.toFixed(3)} from injuries</div></div>`:''}${bars}
- <div class="kv">${[['Season avg',r.season!=null?r.season.toFixed(1):'—'],['Last 5',r.l5!=null?r.l5.toFixed(1):'—'],['Opp DvP rank',r.dvr!=null?Math.round(r.dvr)+'/32':'—'],['Team implied',r.tt.toFixed(1)],['Market est.',r.mk.toFixed(1)],['Stat est.',r.st!=null?r.st.toFixed(1):'—'],['Projection',r.proj.toFixed(1)],['Stat weight',(r.w*100).toFixed(0)+'%'],['P(over)',(r.pO*100).toFixed(1)+'%'],['Fair O / U',fa(am(r.pO))+' / '+fa(am(1-r.pO))],['EV over',pc(r.eO)],['EV under',pc(r.eU)]].map(k=>`<div><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
+ ${r.US?`<div class="injb" style="background:var(--bg)"><b>Volume model</b><div>${Object.entries(r.US.parts).filter(e=>e[1]).map(e=>esc({plays:'Team plays',passRate:'Pass rate',teamAtt:'Team pass att',teamRush:'Team rushes',defPass:'Opp pass D ×',defRush:'Opp run D ×',wx:'Weather',tgtShare:'Target share',targets:'Proj. targets',carryShare:'Carry share',carries:'Proj. carries',snapLast:'Snap % last',qbAtt:'QB att proj.',snapAvg:'Snap % avg'}[e[0]]+': '+e[1])).join(' · ')}</div><div class="note">Volume × efficiency estimate ${r.us.toFixed(1)} (${(r.wU*100).toFixed(0)}% weight)</div></div>`:''}${r.MV?`<div class="note">Opened ${r.MV.l} at ${fa(r.MV.p)} · now ${x.l}${r.MV.dl?` · line moved ${r.MV.dl>0?'up':'down'} ${Math.abs(r.MV.dl)} (market leaning ${r.MV.dl>0?'over':'under'})`:''}</div>`:''}
+ <div class="kv">${[['Season avg',r.season!=null?r.season.toFixed(1):'—'],['Last 5',r.l5!=null?r.l5.toFixed(1):'—'],['Opp DvP rank',r.dvr!=null?Math.round(r.dvr)+'/32':'—'],['Team implied',r.tt.toFixed(1)],['Market est.',r.mk.toFixed(1)],['Stat est.',r.st!=null?r.st.toFixed(1):'—'],['Projection',r.proj.toFixed(1)],['Weights M/S/V',(r.wM*100).toFixed(0)+'/'+(r.w*100).toFixed(0)+'/'+(r.wU*100).toFixed(0)],['P(over)',(r.pO*100).toFixed(1)+'%'],['Fair O / U',fa(am(r.pO))+' / '+fa(am(1-r.pO))],['EV over',pc(r.eO)],['EV under',pc(r.eU)]].map(k=>`<div><span>${k[0]}</span><b>${k[1]}</b></div>`).join('')}</div>
  ${bk}<div class="note">Best over: ${esc(x.bo)} · best under: ${esc(x.bu)} · ${x.nb} books</div>
  <div class="row2"><button class="sv ${on?'on':''}" data-save="${esc(id)}">${on?'★ Saved':'☆ Save '+r.side+' · '+(z.u?z.u+'u':'pass')}</button></div>
  <div class="inputs">${[['s','Season avg override'],['l5','Last-5 avg'],['d','Opp DvP rank (32 = softest)'],['h','L10 games over'],['bop','Best over price'],['bup','Best under price']].map(k=>`<label>${k[1]}<input data-k="${k[0]}" type="number" step="any" value="${esc(u[k[0]]??'')}"></label>`).join('')}</div></div></details>`}).join('')||'<p class="note">No props match.</p>'}
@@ -162,7 +193,7 @@ function renderGames(){
  const rows=[...(g.bm||[]).filter(v=>bookOK(v.b)).map(v=>`<tr><td>${esc(v.b)}</td><td>ML</td><td>${fa(v.a)}</td><td>${fa(v.h)}</td></tr>`),...(g.bs||[]).filter(v=>bookOK(v.b)).map(v=>`<tr><td>${esc(v.b)}</td><td>${esc(g.h)} ${fl(v.l)}</td><td>${fa(v.pa)}</td><td>${fa(v.ph)}</td></tr>`),...(g.bt||[]).filter(v=>bookOK(v.b)).map(v=>`<tr><td>${esc(v.b)}</td><td>O/U ${v.l}</td><td>${fa(v.o)}</td><td>${fa(v.u)}</td></tr>`)].join('');
  return `<article class="gm" data-g="${esc(g.id)}"><div class="sb"><div class="tm"><b>${esc(g.a)}</b><span>${(pa*100).toFixed(0)}%</span></div><div class="at"><span>${esc(g.k)}</span><b>${esc(g.h)} ${fl(g.sp)}</b><span>O/U ${g.t}</span></div><div class="tm r"><b>${esc(g.h)}</b><span>${(E.pH*100).toFixed(0)}%</span></div></div>
  <div class="wp"><i style="width:${(pa*100).toFixed(1)}%"></i></div>
- <div class="note">Fair line ${esc(g.h)} ${fl(+(-E.M).toFixed(1))} · fair total ${E.T}${g.ml?' · ML '+esc(g.a)+' '+fa(g.ml[0])+' / '+esc(g.h)+' '+fa(g.ml[1]):''}${g.kal!=null?' · Kalshi '+esc(g.a)+' '+Math.round(g.kal*100)+'%':''}</div>
+ ${E.WG.txt?`<div class="note" style="padding:8px 14px 0">Weather: ${esc(E.WG.txt)}${E.WG.tot<1?' · fair total trimmed '+((1-E.WG.tot)*50).toFixed(1)+'%':''}</div>`:''}${g.eid&&OPEN[g.eid]&&OPEN[g.eid].sp!=null&&OPEN[g.eid].sp!==g.sp?`<div class="note" style="padding:4px 14px 0">Line move: opened ${esc(g.h)} ${fl(OPEN[g.eid].sp)} → ${fl(g.sp)}${OPEN[g.eid].to!=null&&OPEN[g.eid].to!==g.t?' · total '+OPEN[g.eid].to+' → '+g.t:''}</div>`:''}<div class="note">Fair line ${esc(g.h)} ${fl(+(-E.M).toFixed(1))} · fair total ${E.T}${g.ml?' · ML '+esc(g.a)+' '+fa(g.ml[0])+' / '+esc(g.h)+' '+fa(g.ml[1]):''}${g.kal!=null?' · Kalshi '+esc(g.a)+' '+Math.round(g.kal*100)+'%':''}</div>
  ${(()=>{const o=Object.values(INJ).filter(i=>isOut(i.s)&&(i.team===g.a||i.team===g.h)&&/QB|RB|WR|TE|CB|S|FS|SS|DE|DT|LB|OT|OG|C/.test(i.pos));return o.length?`<div class="note" style="padding:6px 14px 0"><b>Out:</b> ${o.slice(0,12).map(i=>esc(i.team+' '+i.n+' ('+i.pos+')')).join(', ')}${o.length>12?' +'+(o.length-12)+' more':''}</div>`:''})()}<div class="ge">${E.out.sort((a,b)=>b.e-a.e).map(o=>{const on=SAVED.some(s=>s.id===o.id);return `<div class="gl"><span><b>${esc(o.side)}</b> ${esc(fa(o.price))} <em>${esc(o.book)}</em></span><b class="${o.e>0?'up':'dn'}">${pc(o.e)}</b><button class="sv sm ${on?'on':''}" data-save="${esc(o.id)}" aria-label="Save">${on?'★':'☆'}</button></div>`}).join('')}</div>
  ${rows?`<details class="bkd"><summary>Prices by book</summary><div class="scroll"><table class="bt"><tr><th>Book</th><th>Market</th><th>${esc(g.a)} / Over</th><th>${esc(g.h)} / Under</th></tr>${rows}</table></div></details>`:''}
  <div class="inputs two"><label>Your spread (${esc(g.h)})<input data-k="sp" type="number" step=".5" value="${esc(u.sp??'')}" placeholder="${g.sp}"></label><label>Your total<input data-k="t" type="number" step=".5" value="${esc(u.t??'')}" placeholder="${g.t}"></label></div></article>`}).join('')}
@@ -238,7 +269,12 @@ async function loadRepoData(){
  let changed=false;
  try{const r=await fetch('data/stats.json',{cache:'no-store'});if(r.ok){STATS=await r.json();injFromStats();changed=true}}catch(e){}
  try{const r=await fetch('data/odds.json',{cache:'no-store'});if(r.ok){const d=await r.json();if(d.events&&d.events.length){ingest(d.events,true);WEEK=d.week||'This week';STAMP='Odds pulled '+new Date(d.updated).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+(STATS?' · nflverse stats through week '+(STATS.last_week||'?'):'');changed=true}}}catch(e){}
- if(changed){fillSelects();renderAll()}}
+ try{const r=await fetch('data/weather.json',{cache:'no-store'});if(r.ok){WX=(await r.json()).games||{};changed=true}}catch(e){}
+ try{const r=await fetch('data/open.json',{cache:'no-store'});if(r.ok){OPEN=await r.json();changed=true}}catch(e){}
+ if(changed){fillSelects();renderAll()}liveWeather()}
+async function liveWeather(){let n=0;for(const k in WX){const w=WX[k];if(w.roof!=='outdoor'||!w.t)continue;const day=w.t.slice(0,10);if(Date.parse(w.t)<Date.now()-4*36e5)continue;
+ try{const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+w.lat+'&longitude='+w.lon+'&hourly=temperature_2m,wind_speed_10m,wind_gusts_10m,precipitation&wind_speed_unit=mph&temperature_unit=fahrenheit&precipitation_unit=inch&timezone=UTC&start_date='+day+'&end_date='+day);if(!r.ok)continue;const d=await r.json(),H=d.hourly;let bi=0,bd=9e15;H.time.forEach((t,i)=>{const dd=Math.abs(Date.parse(t+'Z')-Date.parse(w.t));if(dd<bd){bd=dd;bi=i}});
+ Object.assign(w,{temp:H.temperature_2m[bi],wind:H.wind_speed_10m[bi],gust:H.wind_gusts_10m[bi],precip:H.precipitation[bi],live:1});n++}catch(e){}}if(n)renderAll()}
 
 /* ---------- Odds API (browser) ---------- */
 const getKey=()=>{try{return localStorage.getItem('edge-key')||''}catch(e){return''}};

@@ -260,8 +260,13 @@ Novig, -136, 132</textarea><div class="scroll"><table class="bt" id="sco"></tabl
 <div class="panel"><h3>What's loaded</h3><div id="srcs" class="note"></div></div>
 <div class="panel"><h3>Paste odds JSON</h3><textarea id="imp" rows="4" placeholder="Paste an Odds API response"></textarea><div class="row2"><button id="impb" type="button">Import</button><button class="ghost" id="rst" type="button">Clear my inputs</button></div><div class="note" id="impo"></div></div>
 <div class="panel"><h3>How the model works</h3><div class="note" style="font-size:14px">
-<p><b>Props.</b> The market estimate is the consensus line, shifted by the lean in the no-vig price. The stat estimate is the season average blended 55/45 with the last 5 games, then adjusted for the team's implied points, the game script and the opponent's defense vs. the position. The stat estimate gets up to 45% weight, scaled by sample size. A normal curve fit to each market gives the probability of clearing the line, nudged by the last-10 hit rate. EV is priced at the best price across your books.</p>
-<p><b>Games.</b> Fair win probability = 40% no-vig moneyline + 35% Kalshi + 25% spread-implied (NFL margin SD 13.5). The expected margin blends that with the market spread. Totals use an SD of 10.5.</p>
+<p><b>Props: three estimates, blended.</b></p>
+<p><b>1. Market (about 55%+):</b> the consensus line, shifted by the lean in the no-vig price. The weight goes up when our other inputs are thin.</p>
+<p><b>2. Volume × efficiency (up to 25%):</b> projects team plays from offensive pace and the opponent's plays allowed, then the pass rate, adjusted for game script. Your player's target share, carry share or QB attempts (weighted toward the last 4 games) turn that into opportunities, which are multiplied by his efficiency (yards per target, carry or attempt, plus catch and completion rate, regressed to league average). Then it adjusts for the opponent's yards allowed per dropback or carry, wind, cold and precipitation.</p>
+<p><b>3. Form (up to 20%):</b> season average blended with the last 5 games, adjusted for implied points, game script and the opponent's defense vs. position rank.</p>
+<p><b>Then:</b> injuries (the player's own status, volume freed up by injured teammates, a backup QB, missing defenders, O-line holes), a last-10 hit-rate nudge, and a normal curve per market to get the probability of clearing the line. EV is priced at the best price across your books.</p>
+<p><b>Shown, not scored:</b> snap share trend and line movement since open. Movement is already in the current line, so it would double-count.</p>
+<p><b>Games.</b> Fair win probability = 40% no-vig moneyline + 35% Novig exchange (or Kalshi) + 25% spread-implied. The expected margin is half that and half the market spread. The fair total trims half of the research-based wind, rain and cold effect (wind of 25+ mph means about 15% less scoring). Rest and bye weeks are left out: since 2011 they show no significant edge.</p>
 <p><b>Live.</b> The pregame rate is blended with the in-game pace, and variance shrinks as the clock runs out.</p></div></div>
 </div></section>
 </div>
