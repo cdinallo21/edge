@@ -105,7 +105,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 <div class="wrap">
 <div class="chips" id="bchips"><button data-f="all" class="on">All</button><button data-f="prop">Props</button><button data-f="Spread">Spreads</button><button data-f="Total">Totals</button><button data-f="ML">Moneylines</button><select id="minev" aria-label="Minimum EV"><option value="-99">Any EV</option><option value="0" selected>EV ≥ 0%</option><option value="2.5">EV ≥ 2.5%</option><option value="5">EV ≥ 5%</option></select><span class="note" id="bcount"></span></div>
 <div class="list cols" id="blist"></div>
-<p class="note">EV is the expected return per $1 at the listed price, from the model's probability. Tiers: A ≥ 5%, B 2.5–5%, C 0.5–2.5%. "Check" means the line is far from the player's averages or he has an injury tag. Units come from your bankroll on the Saved tab. Information only. Bet within your means: 1-800-GAMBLER.</p>
+<p class="note">EV is the expected return per $1 at the listed price, from the model's probability. Tiers: A ≥ 8%, B 4–8%, C 1.5–4%. Plays under 2% EV get no stake. "Check" means the line is far from the player's averages or he has an injury tag. Units come from your bankroll on the Saved tab. Information only. Bet within your means: 1-800-GAMBLER.</p>
 </div></section>
 
 <style>
@@ -265,6 +265,7 @@ Novig, -136, 132</textarea><div class="scroll"><table class="bt" id="sco"></tabl
 <p><b>2. Volume × efficiency (up to 25%):</b> projects team plays from offensive pace and the opponent's plays allowed, then the pass rate, adjusted for game script. Your player's target share, carry share or QB attempts (weighted toward the last 4 games) turn that into opportunities, which are multiplied by his efficiency (yards per target, carry or attempt, plus catch and completion rate, regressed to league average). Then it adjusts for the opponent's yards allowed per dropback or carry, wind, cold and precipitation.</p>
 <p><b>3. Form (up to 20%):</b> season average blended with the last 5 games, adjusted for implied points, game script and the opponent's defense vs. position rank.</p>
 <p><b>Then:</b> injuries (the player's own status, volume freed up by injured teammates, a backup QB, missing defenders, O-line holes), a last-10 hit-rate nudge, and a normal curve per market to get the probability of clearing the line. EV is priced at the best price across your books.</p>
+<p><b>Guardrails:</b> each market's volume and form estimates are re-centered on the slate so their median matches the market's. The model then moves only 70% of the way from the market's no-vig probability toward its own, capped at 8 points for props and 5 for games. A bigger raw disagreement becomes a Check flag, not a bigger bet. Receptions use a Poisson model, since catches come in whole numbers.</p>
 <p><b>Shown, not scored:</b> snap share trend and line movement since open. Movement is already in the current line, so it would double-count.</p>
 <p><b>Games.</b> Fair win probability = 40% no-vig moneyline + 35% Novig exchange (or Kalshi) + 25% spread-implied. The expected margin is half that and half the market spread. The fair total trims half of the research-based wind, rain and cold effect (wind of 25+ mph means about 15% less scoring). Rest and bye weeks are left out: since 2011 they show no significant edge.</p>
 <p><b>Live.</b> The pregame rate is blended with the in-game pace, and variance shrinks as the clock runs out.</p></div></div>
@@ -299,6 +300,7 @@ const pc=x=>(x>0?'+':'')+(x*100).toFixed(1)+'%';
 const cl=(x,a,b)=>Math.min(Math.max(x,a),b);
 const num=v=>{if(v===''||v==null)return null;const n=+v;return isNaN(n)?null:n};
 const mean=a=>a&&a.length?a.reduce((s,v)=>s+v,0)/a.length:null;
+const medAm=a=>{const p=med(a.filter(v=>v!=null&&isFinite(v)).map(imp));return p==null?null:am(p)};
 const med=a=>{a=[...a].sort((x,y)=>x-y);const n=a.length;return n?(n%2?a[(n-1)/2]:(a[n/2-1]+a[n/2])/2):null};
 const ld=(k,d)=>{try{const v=localStorage.getItem(k);return v?Object.assign(Array.isArray(d)?[]:{},d,JSON.parse(v)):d}catch(e){return d}};
 const sv=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}};
@@ -431,7 +433,9 @@ const TN={'Arizona Cardinals':'ARI','Atlanta Falcons':'ATL','Baltimore Ravens':'
 
 let PROPS=RAW.map(r=>({id:(r[0]+'|'+r[2]).replace(/\W/g,''),n:r[0],tm:r[1],m:r[2],l:r[3],o:r[4],u:r[5],bo:r[6],bu:r[7],nb:r[8],s:r[9]}));
 let STATS=null,STAMP='Snapshot · props Fri Dec 11, 11:22 PM ET · games Dec 10–11 · season stats through Week 13',WEEK='Week 14',CREDITS=null;
-let INJ={},INJT='',WX={},OPEN={};
+let INJ={},INJT='',WX={},OPEN={},CAL={},CALON=false;
+const pois=(k,l)=>{let p=Math.exp(-l),s=p;for(let i=1;i<=k;i++){p*=l/i;s+=p}return Math.min(s,1)};
+const poisInv=(k,po)=>{let lo=.01,hi=40;for(let i=0;i<40;i++){const m=(lo+hi)/2;(1-pois(k,m))<po?lo=m:hi=m}return(lo+hi)/2};
 const isOut=s=>/^(out|injured reserve|ir\b|doubtful|suspended|pup|reserve)/i.test(String(s||''));
 const isQ=s=>/questionable/i.test(String(s||''));
 const injOf=n=>INJ[nm(n)]||null;
@@ -444,33 +448,34 @@ const saveU=()=>sv('edge-in',U),saveS=()=>sv('edge-saved',SAVED),saveB=()=>sv('e
 const gameOf=x=>x.gid?GAMES.find(g=>g.id===x.gid):GAMES.find(g=>g.a===x.tm||g.h===x.tm);
 function statFor(x,g){if(!STATS||!STATS.players)return null;const P=STATS.players[nm(x.n)];if(!P)return null;const tm=x.tm||P.team;const logs=(P.logs&&P.logs[x.m])||[];const opp=g?(g.h===tm?g.a:g.h):null;
  return{team:P.team,pos:P.pos,inj:P.inj||'',g:logs.length,avg:mean(logs),l5:logs.length>=3?mean(logs.slice(0,5)):null,last:logs.slice(0,10),dvp:opp&&STATS.dvp&&STATS.dvp[opp]?STATS.dvp[opp][DV[x.m]]:null,opp}}
-function sdOf(m,l){return m==='pass'?Math.max(48,.24*l):m==='rush'?Math.max(18,.48*l):m==='recs'?Math.max(1.6,.42*l):m==='patt'?Math.max(4.5,.16*l):m==='pcmp'?Math.max(3.8,.18*l):m==='ratt'?Math.max(3,.3*l):Math.max(15,.55*l)}
+function sdOf(m,l){return m==='pass'?Math.max(58,.28*l):m==='rush'?Math.max(20,.6*l):m==='recs'?Math.max(1.6,.42*l):m==='patt'?Math.max(5.5,.18*l):m==='pcmp'?Math.max(4.5,.2*l):m==='ratt'?Math.max(3.5,.35*l):Math.max(18,.72*l)}
 function propModel(x){
  const g=gameOf(x),u=U.p[x.id]||{},S=statFor(x,g),tm=x.tm||(S&&S.team);
  let tt=22,ts=0;if(g&&tm&&(g.h===tm||g.a===tm)){const home=g.h===tm;tt=home?g.t/2-g.sp/2:g.t/2+g.sp/2;ts=home?g.sp:-g.sp}else if(g)tt=g.t/2;
  const sd=sdOf(x.m,x.l),op=num(u.bop)??x.bop??x.o,up=num(u.bup)??x.bup??x.u;
- const pn=imp(x.o)/(imp(x.o)+imp(x.u)),mk=x.l+inv(pn)*sd;
+ const pn=cl(imp(x.o)/(imp(x.o)+imp(x.u)),.2,.8),mk=x.m==='recs'?poisInv(Math.floor(x.l),pn):Math.max(0,x.l+inv(pn)*sd);
  const season=num(u.s)??(S&&S.g?S.avg:(x.s?x.s[1]:null));
  const G=num(u.s)!=null?10:(S&&S.g?S.g:(x.s?x.s[0]:0));
  const l5=num(u.l5)??(S?S.l5:null);
- const low=(x.m==='pass'&&!S&&x.s&&x.s[2]!=null&&x.s[2]<150&&num(u.s)==null)||(S&&S.g<3&&num(u.s)==null);
+ const low=(x.m==='pass'&&!S&&x.s&&x.s[2]!=null&&x.s[2]<150&&num(u.s)==null)||(S&&S.g<4&&num(u.s)==null);
  let base=null;if(season!=null&&!low)base=l5!=null?.55*season+.45*l5:season;else if(l5!=null)base=l5;
  const pas=/pass|patt|pcmp|rec|recs/.test(x.m)&&x.m!=='ratt';
  const env=x.m==='rush'||x.m==='ratt'?1+.2*(tt-22)/22-.005*cl(ts,-14,14):1+.2*(tt-22)/22+.004*cl(ts,-14,14);
  const dvr=num(u.d)??(S?S.dvp:null),dv=dvr!=null?1+(cl(dvr,1,32)-16.5)/15.5*.1:1;
  let w=0;if(base!=null)w=.35*Math.min((season!=null&&!low?G:5)/10,1)+(l5!=null?.1:0);
  const opp=g&&tm?(g.h===tm?g.a:g.h):null,IA=injAdj(x,tm,opp);if(IA.q)w*=.7;
- const st=base!=null?base*env*dv*IA.m:null,mkA=mk*(1+(IA.m-1)*.5);
- const US=usageEst(x,{g,tm,opp,ts});let wU=0,us=null;if(US){us=US.est*IA.m;wU=.25*US.n*(IA.q?.7:1);w=Math.min(w,.2)}
- const wM=1-w-wU,proj=st!=null?wM*mkA+w*st+wU*(us??0):(1-wU)*mkA+wU*(us??0);
+ const cs=CALON&&CAL[x.m]?CAL[x.m]:{s:1,u:1},st=base!=null?base*env*dv*IA.m/cs.s:null,mkA=mk*(1+(IA.m-1)*.5);
+ const US=usageEst(x,{g,tm,opp,ts});let wU=0,us=null;if(US){us=US.est*IA.m/cs.u;wU=.25*US.n*(IA.q?.7:1);w=Math.min(w,.2)}
+ const wM=1-w-wU,proj=Math.max(0,st!=null?wM*mkA+w*st+wU*(us??0):(1-wU)*mkA+wU*(us??0));
  const MV=moveOf(x,g);
- let pO=1-cdf((x.l-proj)/(IA.q?sd*1.12:sd));
+ let pO=x.m==='recs'?1-pois(Math.floor(x.l),Math.max(proj,.05)*(IA.q?.97:1)):1-cdf((x.l-proj)/(IA.q?sd*1.12:sd));
  let hits=num(u.h);if(hits==null&&S&&S.last.length>=5)hits=S.last.filter(v=>v>x.l).length/S.last.length*10;
  if(hits!=null)pO=.8*pO+.2*((cl(hits,0,10)+1)/12);
+ const dev=pO-pn,far=Math.abs(dev)>.15;pO=pn+cl(.7*dev,-.08,.08);
  const eO=ev(pO,op),eU=ev(1-pO,up),over=eO>=eU;
  const gap=season!=null&&!low?(season-x.l)/x.l:0,inj=IA.status,out=IA.out;
- const why=out?'Listed '+inj:Math.abs(gap)>.15?'Line '+Math.abs(gap*100).toFixed(0)+'% '+(gap>0?'below':'above')+' season avg':'';
- return{g,S,tm,tt,ts,sd,op,up,pn,mk,season,low,l5,base,env,dvr,dv,w,st,proj,pO,eO,eU,hits,inj,side:over?'Over':'Under',p:over?pO:1-pO,pm:over?pn:1-pn,e:over?eO:eU,price:over?op:up,book:over?x.bo:x.bu,gap,flag:!!why,why,IA,out,opp,US,us,wU,wM,MV}}
+ const why=out?'Listed '+inj:far?'Model is '+Math.round(Math.abs(dev)*100)+' pts from the market':Math.abs(gap)>.15?'Line '+Math.abs(gap*100).toFixed(0)+'% '+(gap>0?'below':'above')+' season avg':'';
+ return{g,S,tm,tt,ts,sd,op,up,pn,mk,season,low,l5,base,env,dvr,dv,w,st,proj,pO,eO,eU,hits,inj,side:over?'Over':'Under',p:over?pO:1-pO,pm:over?pn:1-pn,e:over?eO:eU,price:over?op:up,book:over?x.bo:x.bu,gap,flag:!!why,why,IA,out,opp,US,us,wU,wM,MV,rawU:US?US.est*IA.m:null,rawS:base!=null?base*env*dv*IA.m:null}}
 const nvH=g=>{const a=imp(g.ml[0]),h=imp(g.ml[1]);return h/(a+h)};
 function fairHome(g){const u=U.g[g.id]||{};if(num(u.sp)!=null)return cdf(-num(u.sp)/13.5);
  const P=[];if(g.ml)P.push([nvH(g),.4]);if(g.kal!=null)P.push([1-g.kal,.35]);const nv=(g.bm||[]).find(v=>/novig/i.test(v.b)&&v.a!=null&&v.h!=null);if(nv&&g.kal==null){const a=imp(nv.a),h=imp(nv.h);P.push([h/(a+h),.35])}P.push([cdf(-g.sp/13.5),.25]);
@@ -479,18 +484,18 @@ function gameEdges(g){
  const u=U.g[g.id]||{},pH=fairHome(g),M=num(u.sp)!=null?-num(u.sp):.5*13.5*inv(pH)+.5*(-g.sp),WG=wxOf(g),T=num(u.t)??+(g.t*(1+(WG.tot-1)*.5)).toFixed(1),out=[];
  const ven=[...(g.bm||[]).filter(v=>bookOK(v.b))];if(!ven.length&&g.ml)ven.push({b:'Consensus',a:g.ml[0],h:g.ml[1]});
  const mAH=g.ml?nvH(g):null;
- for(const sd of['a','h']){const v=ven.filter(v=>v[sd]!=null).sort((x,y)=>dec(y[sd])-dec(x[sd]))[0];if(!v)continue;const p=sd==='h'?pH:1-pH;out.push({t:'ML',side:g[sd]+' ML',price:v[sd],book:v.b,p,pm:mAH!=null?(sd==='h'?mAH:1-mAH):imp(v[sd])/1.045,e:ev(p,v[sd])})}
+ for(const sd of['a','h']){const v=ven.filter(v=>v[sd]!=null).sort((x,y)=>dec(y[sd])-dec(x[sd]))[0];if(!v)continue;let p=sd==='h'?pH:1-pH;if(mAH!=null){const q=sd==='h'?mAH:1-mAH;p=q+cl(.7*(p-q),-.05,.05)}out.push({t:'ML',side:g[sd]+' ML',price:v[sd],book:v.b,p,pm:mAH!=null?(sd==='h'?mAH:1-mAH):imp(v[sd])/1.045,e:ev(p,v[sd])})}
  const sb=[{b:'Consensus',l:g.sp,pa:-110,ph:-110},...(g.bs||[]).filter(v=>bookOK(v.b))];
- for(const sd of['a','h']){let B=null;for(const v of sb){const pr=sd==='a'?v.pa:v.ph;if(pr==null)continue;const ph=cdf((M+v.l)/13.5),p=sd==='h'?ph:1-ph,e=ev(p,pr);if(!B||e>B.e)B={t:'Spread',side:sd==='h'?g.h+' '+fl(v.l):g.a+' '+fl(-v.l),price:pr,book:v.b,p,pm:imp(pr)/1.045,e}}if(B)out.push(B)}
+ for(const sd of['a','h']){let B=null;for(const v of sb){const pr=sd==='a'?v.pa:v.ph;if(pr==null)continue;const phR=cdf((M+v.l)/13.5),phM=cdf((-g.sp+v.l)/13.5),ph=phM+cl(.7*(phR-phM),-.05,.05),p=sd==='h'?ph:1-ph,e=ev(p,pr);if(!B||e>B.e)B={t:'Spread',side:sd==='h'?g.h+' '+fl(v.l):g.a+' '+fl(-v.l),price:pr,book:v.b,p,pm:imp(pr)/1.045,e}}if(B)out.push(B)}
  const tb=[{b:'Consensus',l:g.t,o:-110,u:-110},...(g.bt||[]).filter(v=>bookOK(v.b))];
- for(const sd of['o','u']){let B=null;for(const v of tb){if(v[sd]==null)continue;const po=1-cdf((v.l-T)/10.5),p=sd==='o'?po:1-po,e=ev(p,v[sd]);if(!B||e>B.e)B={t:'Total',side:(sd==='o'?'Over ':'Under ')+v.l,price:v[sd],book:v.b,p,pm:imp(v[sd])/1.045,e}}if(B)out.push(B)}
+ for(const sd of['o','u']){let B=null;for(const v of tb){if(v[sd]==null)continue;const poR=1-cdf((v.l-T)/10.5),poM=1-cdf((v.l-g.t)/10.5),po=poM+cl(.7*(poR-poM),-.05,.05),p=sd==='o'?po:1-po,e=ev(p,v[sd]);if(!B||e>B.e)B={t:'Total',side:(sd==='o'?'Over ':'Under ')+v.l,price:v[sd],book:v.b,p,pm:imp(v[sd])/1.045,e}}if(B)out.push(B)}
  out.forEach(o=>{o.id='g:'+g.id+':'+o.t+':'+o.side;o.g=g});return{pH,M,T,out,WG}}
 
 /* ---------- injuries ---------- */
 function teamAvgs(team,mk){const L=[];if(STATS&&STATS.players){for(const k in STATS.players){const P=STATS.players[k];if(P.team!==team)continue;const lg=P.logs&&P.logs[mk];if(lg&&lg.length>=2)L.push({n:P.n,k,avg:mean(lg),pos:P.pos})}}else PROPS.forEach(x=>{if(x.tm===team&&x.m===mk&&x.s)L.push({n:x.n,k:nm(x.n),avg:x.s[1]})});return L}
 const DB=/^(CB|S|FS|SS|DB|NB)$/,FR=/^(DE|DT|NT|LB|ILB|OLB|MLB|EDGE|DL)$/,OL=/^(OT|OG|C|G|T|OL|LT|RT|LG|RG)$/;
 function injAdj(x,tm,opp){
- const me=injOf(x.n),status=me?me.s:'',notes=[];let m=1;
+ const me0=injOf(x.n),me=me0&&(isOut(me0.s)||isQ(me0.s))?me0:null,status=me?me.s:'',notes=[];let m=1;
  if(me&&isOut(me.s))return{m:1,out:true,q:false,status,notes:['Listed '+me.s+(me.note?': '+me.note:'')]};
  const q=!!(me&&isQ(me.s));if(q)notes.push('Questionable: wider range, smaller stat weight and 25% smaller stake'+(me.note?' ('+me.note+')':''));
  if(!tm)return{m,out:false,q,status,notes};
@@ -529,13 +534,13 @@ function usageEst(x,r){
  const dP=dn&&L.ypd?Math.pow(dn.ypd/L.ypd,.75):1,dR=dn&&L.ypc_def?Math.pow(dn.ypc/L.ypc_def,.75):1;
  const tsh=w4(U.tsh),csh=w4(U.csh),parts={plays:plays.toFixed(1),passRate:(pr*100).toFixed(0)+'%',teamAtt:att.toFixed(1),teamRush:rush.toFixed(1),defPass:dP.toFixed(2),defRush:dR.toFixed(2),wx:W.txt};
  let est=null,n=0;const pa=P.logs&&P.logs.patt&&P.logs.patt.length>=3?mean(P.logs.patt.slice(0,6))*W.att:null,qa=pa!=null?.5*att+.5*pa:att;if(pa!=null)parts.qbAtt=qa.toFixed(1);
- if(x.m==='pass'){est=qa*rg(E.ypa,L.ypa,E.att,150)*dP*W.pass;n=E.att/30}
- else if(x.m==='patt'){est=qa;n=E.att/30}
- else if(x.m==='pcmp'){est=qa*rg(E.cmp,L.cmp,E.att,150);n=E.att/30}
+ if(x.m==='pass'){est=qa*rg(E.ypa,L.ypa,E.att,150)*dP*W.pass;n=E.att/300}
+ else if(x.m==='patt'){est=qa;n=E.att/300}
+ else if(x.m==='pcmp'){est=qa*rg(E.cmp,L.cmp,E.att,150);n=E.att/300}
  else if((x.m==='rec'||x.m==='recs')&&tsh!=null){const tg=att*tsh;parts.tgtShare=(tsh*100).toFixed(1)+'%';parts.targets=tg.toFixed(1);
-  est=x.m==='rec'?tg*rg(E.ypt,L.ypt,E.tgt,40)*dP*W.pass:tg*rg(E.cr,L.cr,E.tgt,40);n=E.tgt/40}
+  est=x.m==='rec'?tg*rg(E.ypt,L.ypt,E.tgt,40)*dP*W.pass:tg*rg(E.cr,L.cr,E.tgt,40);n=E.tgt/70}
  else if((x.m==='rush'||x.m==='ratt')&&csh!=null){const c=rush*csh;parts.carryShare=(csh*100).toFixed(1)+'%';parts.carries=c.toFixed(1);
-  est=x.m==='rush'?c*rg(E.ypc,L.ypc,E.car,60)*dR*W.rush:c;n=E.car/60}
+  est=x.m==='rush'?c*rg(E.ypc,L.ypc,E.car,60)*dR*W.rush:c;n=E.car/120}
  if(est==null||!isFinite(est))return null;
  const sn=U.snp&&U.snp.length?{last:U.snp[0],avg:mean(U.snp)}:null;if(sn){parts.snapLast=(sn.last*100).toFixed(0)+'%';parts.snapAvg=(sn.avg*100).toFixed(0)+'%'}
  return{est,parts,n:Math.min(n,1)}}
@@ -545,15 +550,15 @@ function moveOf(x,g){if(!g||!g.eid||!OPEN[g.eid])return null;const o=OPEN[g.eid]
 let PM={};
 function allPlays(){PM={};const out=[];
  PROPS.forEach(x=>{const r=propModel(x);if(r.out)return;const g=r.g;out.push({id:'p:'+x.id+':'+r.side,kind:'prop',t:'Prop',x,r,label:x.n+' '+r.side+' '+x.l,mkt:ML[x.m],meta:g?g.a+' @ '+g.h+' · '+g.k:'',price:r.price,book:r.book,p:r.p,pm:r.pm,e:r.e,flag:r.flag,why:r.why,q:r.IA.q,rank:r.flag?r.e*.25:r.e})});
- GAMES.forEach(g=>gameEdges(g).out.forEach(o=>out.push({id:o.id,kind:'game',t:o.t,label:o.side,mkt:o.t==='ML'?'Moneyline':o.t,meta:g.a+' @ '+g.h+' · '+g.k,price:o.price,book:o.book,p:o.p,pm:o.pm,e:o.e,flag:false,rank:o.e})));
+ GAMES.forEach(g=>gameEdges(g).out.forEach(o=>out.push({id:o.id,kind:'game',t:o.t,label:o.side,mkt:o.t==='ML'?'Moneyline':o.t,meta:g.a+' @ '+g.h+' · '+g.k,price:o.price,book:o.book,p:o.p,pm:o.pm,e:o.e,flag:o.price>400,why:o.price>400?'Longshot: small edges on big underdogs are mostly noise':'',rank:o.price>400?o.e*.25:o.e})));
  out.sort((a,b)=>b.rank-a.rank);out.forEach(p=>PM[p.id]=p);return out}
 const pnl=s=>s.res==='W'?s.u*BK.unit*(dec(s.price)-1):s.res==='L'?-s.u*BK.unit:0;
 const bankNow=()=>BK.start+SAVED.reduce((t,s)=>t+pnl(s),0);
-function size(pl){const bank=bankNow(),pS=.65*pl.p+.35*(pl.pm??pl.p),b=dec(pl.price)-1,k=(b*pS-(1-pS))/b;if(k<=0||pl.e<.01)return{u:0,usd:0};let st=k*BK.kf*bank;if(pl.flag)st*=.5;if(pl.q)st*=.75;let u=Math.round(st/BK.unit*2)/2;u=cl(u,.5,BK.maxU);return{u,usd:+(u*BK.unit).toFixed(2)}}
+function size(pl){const bank=bankNow(),pS=.65*pl.p+.35*(pl.pm??pl.p),b=dec(pl.price)-1,k=(b*pS-(1-pS))/b;if(k<=0||pl.e<.02)return{u:0,usd:0};let st=k*BK.kf*bank;if(pl.flag)st*=.5;if(pl.q)st*=.75;let u=Math.round(st/BK.unit*2)/2;u=cl(u,.5,BK.maxU);return{u,usd:+(u*BK.unit).toFixed(2)}}
 function toggleSave(id){const i=SAVED.findIndex(s=>s.id===id);if(i>=0)SAVED.splice(i,1);else{const p=PM[id];if(!p)return;const z=size(p);SAVED.unshift({id,label:p.label,mkt:p.mkt,meta:p.meta,price:p.price,book:p.book,p:p.p,pm:p.pm,e:p.e,flag:p.flag,u:z.u||.5,at:Date.now(),res:'',close:''})}saveS();renderAll()}
 
 /* ---------- views ---------- */
-const tierOf=p=>p.flag?'chk':p.e>=.05?'a':p.e>=.025?'b':p.e>=.005?'c':'x';
+const tierOf=p=>p.flag?'chk':p.e>=.08?'a':p.e>=.04?'b':p.e>=.015?'c':'x';
 const TL={a:'A',b:'B',c:'C',chk:'Check',x:''};
 function ticket(p,i){const z=size(p),on=SAVED.some(s=>s.id===p.id),t=tierOf(p);
  return `<article class="tk t-${t}"><div class="tk-m"><div class="tk-k">${i!=null?`<span class="rk">${i+1}</span>`:''}<span>${esc(p.mkt)}</span><span>${esc(p.meta)}</span></div><h3>${esc(p.label)}</h3><div class="tk-s">${esc(fa(p.price))} <b>${esc(p.book)}</b> · model ${(p.p*100).toFixed(1)}% · fair ${fa(am(p.p))}</div>${p.flag?`<div class="tk-w">${esc(p.why)}. Verify news before betting.</div>`:''}</div>
@@ -649,7 +654,7 @@ function ingest(evs,replace){
   const ct=Date.parse(E.commence_time)||0;
   if(!g){g={id:A+'-'+H,a:A,h:H,k:ct?new Date(ct).toLocaleString([],{weekday:'short',hour:'numeric',minute:'2-digit'}):'',o:ct,sp:0,t:44,ml:null,kal:null};GAMES.push(g)}
   g.eid=E.id;if(ct&&replace)g.o=ct;
-  if(bm.length){g.bm=bm;g.ml=[Math.round(med(bm.map(x=>x.a))),Math.round(med(bm.map(x=>x.h)))]}
+  if(bm.length){g.bm=bm;g.ml=[medAm(bm.map(x=>x.a)),medAm(bm.map(x=>x.h))]}
   if(bs.length){g.bs=bs;g.sp=med(bs.map(x=>x.l))}
   if(bt.length){g.bt=bt;g.t=med(bt.map(x=>x.l))}
   if(bm.length||bs.length||bt.length)ng++;
@@ -659,7 +664,7 @@ function ingest(evs,replace){
    const books=[...new Set(P.rows.filter(r=>r.l===L).map(r=>r.b))].map(b=>({b,o:(ov.find(r=>r.b===b)||{}).p,u:(un.find(r=>r.b===b)||{}).p}));
    const id=(P.n+'|'+P.m).replace(/\W/g,''),old=PROPS.find(x=>x.id===id),sp=STATS&&STATS.players?STATS.players[nm(P.n)]:null;
    const tm=old&&old.tm?old.tm:sp&&(sp.team===A||sp.team===H)?sp.team:null;
-   const row={id,n:P.n,tm,gid:g.id,m:P.m,l:L,o:Math.round(med(ov.map(r=>r.p))),u:Math.round(med(un.map(r=>r.p))),bo:bo.b,bu:bu.b,bop:bo.p,bup:bu.p,nb:books.length,bk:books,s:old?old.s:null};
+   const row={id,n:P.n,tm,gid:g.id,m:P.m,l:L,o:medAm(ov.map(r=>r.p)),u:medAm(un.map(r=>r.p)),bo:bo.b,bu:bu.b,bop:bo.p,bup:bu.p,nb:books.length,bk:books,s:old?old.s:null};
    if(old)Object.assign(old,row);else PROPS.push(row);np++})});
  return{ng,np}}
 async function loadRepoData(){
@@ -714,7 +719,8 @@ function fillSelects(){const go=[...GAMES].sort((a,b)=>a.o-b.o);
  const lg=$('#lg').value;$('#lg').innerHTML=go.map(g=>`<option value="${esc(g.id)}">${esc(g.a)} @ ${esc(g.h)} · ${esc(g.k)}</option>`).join('');if(lg&&GAMES.some(g=>g.id===lg))$('#lg').value=lg;
  const lp=$('#lp').value;$('#lp').innerHTML=[...PROPS].sort((a,b)=>a.n.localeCompare(b.n)).map(x=>`<option value="${esc(x.id)}">${esc(x.n)} · ${esc(ML[x.m])} ${x.l}</option>`).join('');if(lp&&PROPS.some(p=>p.id===lp))$('#lp').value=lp}
 function renderSrc(){$('#srcs').innerHTML=`<p>${esc(STAMP)}</p><ul>`+SRC.map(s=>`<li><b>${esc(s[0])}</b>: <a href="${esc(s[2])}">${esc(s[1])}</a></li>`).join('')+'</ul>'+(STATS?'<p>nflverse player stats, defense vs. position and injury reports are loaded.</p>':'<p>On your GitHub site, a scheduled job fills in odds from your 7 books plus nflverse game logs, defense vs. position and injuries.</p>')}
-function renderAll(){renderBoard();renderProps();renderGames();renderSaved();liveGame();liveProp();stale();tools();renderSrc()}
+function calibrate(){CALON=false;const by={};PROPS.forEach(x=>{const r=propModel(x);if(r.out)return;const b=by[x.m]=by[x.m]||{u:[],s:[]};if(r.rawU)b.u.push(r.rawU/Math.max(r.mk,.1));if(r.rawS)b.s.push(r.rawS/Math.max(r.mk,.1))});CAL={};for(const m in by){CAL[m]={u:by[m].u.length>=8?med(by[m].u):1,s:by[m].s.length>=8?med(by[m].s):1}}CALON=true}
+function renderAll(){calibrate();renderBoard();renderProps();renderGames();renderSaved();liveGame();liveProp();stale();tools();renderSrc()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(b){e.preventDefault();toggleSave(b.dataset.save)}});
 $('#bchips').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;BF=b.dataset.f;$$('#bchips button').forEach(x=>x.classList.toggle('on',x===b));renderBoard()});
 $('#minev').addEventListener('input',renderBoard);
