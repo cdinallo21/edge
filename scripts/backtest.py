@@ -66,8 +66,9 @@ def load():
         except Exception as e:
             print("stats", u, e, file=sys.stderr)
     stats = [r for r in stats if r.get("season_type", "REG") == "REG"]
-    games = [r for r in rows_csv("https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv")
-             if int(num(r.get("season"))) == SEASON and r.get("game_type") == "REG"]
+    allg = rows_csv("https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv")
+    OUT["_allgames"] = [g for g in allg if int(num(g.get("season"))) >= SEASON - 6]
+    games = [r for r in allg if int(num(r.get("season"))) == SEASON and r.get("game_type") == "REG"]
     pbp = []
     try:
         for r in rows_csv(REL + f"pbp/play_by_play_{SEASON}.csv.gz", gz=True):
@@ -310,6 +311,81 @@ def games_backtest(games):
     return res
 
 
+def elo_backtest(allg):
+    """Walk-forward Elo (ratings only use earlier games) vs closing spreads, last 4 seasons."""
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+    from build_data import elo_run
+    _, pre = elo_run(allg)
+    res = {}
+    rows = [(g, sp) for g, sp, ph in pre if int(num(g["season"])) >= SEASON - 3 and g.get("game_type") == "REG"
+            and g.get("result") not in (None, "", "NA") and g.get("spread_line") not in (None, "", "NA")]
+    res["n_games"] = len(rows)
+    res["elo_mae_vs_result"] = round(mean([abs(sp - num(g["result"])) for g, sp in rows]), 2)
+    res["closing_mae_vs_result"] = round(mean([abs(num(g["spread_line"]) - num(g["result"])) for g, sp in rows]), 2)
+    for T in (1, 2, 3, 4, 5):
+        bets = []
+        for g, sp in rows:
+            d = sp - num(g["spread_line"])
+            if abs(d) < T:
+                continue
+            c = num(g["result"]) - num(g["spread_line"])
+            if c != 0:
+                bets.append((c > 0) == (d > 0))
+        if bets:
+            w, n = sum(bets), len(bets)
+            res[f"ats_gap_{T}+"] = {"n": n, "win_pct": round(w / n * 100, 1), "roi_at_-110": round((w * 100 / 110 - (n - w)) / n * 100, 1)}
+    # best blend of closing spread and Elo for predicting margin (lower MAE = more information)
+    best = None
+    for i in range(0, 11):
+        w = i / 10
+        e = mean([abs((1 - w) * num(g["spread_line"]) + w * sp - num(g["result"])) for g, sp in rows])
+        if best is None or e < best[1]:
+            best = (w, e)
+    res["best_elo_weight_in_blend"] = best[0]
+    return res
+
+
+def ryoe_backtest(stats):
+    """Does prior-week NGS rushing yards over expected improve rushing-yard projections? (weekly NGS, walk-forward)"""
+    rel = REL + "nextgen_stats/"
+    ng = []
+    for u in (rel + f"ngs_{SEASON}_rushing.csv.gz", rel + "ngs_rushing.csv.gz"):
+        try:
+            ng = [r for r in rows_csv(u, gz=True) if int(num(r.get("season"))) == SEASON and int(num(r.get("week"))) > 0]
+            if ng: break
+        except Exception as e:
+            print("ngs", u, e, file=sys.stderr)
+    if not ng:
+        return {"error": "no NGS rushing rows"}
+    ry = defaultdict(dict)
+    for r in ng:
+        ry[r.get("player_display_name")][int(num(r.get("week")))] = num(r.get("rush_yards_over_expected_per_att"))
+    by = defaultdict(list)
+    for r in stats:
+        if r.get("position") == "RB":
+            by[r.get("player_display_name")].append(r)
+    e0, e1, n = [], [], 0
+    for name, rs in by.items():
+        rs.sort(key=lambda r: int(num(r.get("week"))))
+        for cur in rs:
+            W = int(num(cur.get("week")))
+            prev = [r for r in rs if int(num(r.get("week"))) < W]
+            car = sum(num(r.get("carries")) for r in prev)
+            if W < START_WEEK or len(prev) < 3 or car < 30 or num(cur.get("carries")) < 5:
+                continue
+            ypc = sum(num(r.get("rushing_yards")) for r in prev) / car
+            rp = [ry[name][w] for w in ry.get(name, {}) if w < W]
+            if not rp:
+                continue
+            c = num(cur.get("carries"))  # condition on actual carries to isolate efficiency
+            act = num(cur.get("rushing_yards"))
+            lg = 4.3
+            base = c * (ypc * car + lg * 60) / (car + 60)
+            alt = c * (.5 * (ypc * car + lg * 60) / (car + 60) + .5 * (lg + mean(rp)))
+            e0.append(abs(base - act)); e1.append(abs(alt - act)); n += 1
+    return {"n": n, "mae_ypc_regressed": round(mean(e0), 2) if e0 else None, "mae_with_ryoe": round(mean(e1), 2) if e1 else None}
+
+
 if __name__ == "__main__":
     os.makedirs("data", exist_ok=True)
     try:
@@ -317,7 +393,16 @@ if __name__ == "__main__":
         OUT["rows"] = {"player_weeks": len(stats), "games": len(games), "plays": len(pbp)}
         OUT["games"] = games_backtest(games)
         OUT["props"] = props_backtest(stats, games, pbp)
+        try:
+            OUT["elo"] = elo_backtest(OUT["_allgames"])
+        except Exception:
+            OUT["elo"] = {"error": traceback.format_exc()[-1500:]}
+        try:
+            OUT["ryoe"] = ryoe_backtest(stats)
+        except Exception:
+            OUT["ryoe"] = {"error": traceback.format_exc()[-1500:]}
     except Exception:
         OUT["error"] = traceback.format_exc()[-3000:]
+    OUT.pop("_allgames", None)
     json.dump(OUT, open("data/backtest.json", "w"), indent=1)
     print(json.dumps(OUT)[:3000])

@@ -58,6 +58,9 @@ def num(v):
 
 
 def pull_odds():
+    if os.environ.get("SKIP_ODDS"):
+        print("SKIP_ODDS set: keeping existing odds (no credits used)", file=sys.stderr)
+        return
     if not KEY:
         print("No ODDS_API_KEY; skipping odds", file=sys.stderr)
         return
@@ -197,6 +200,8 @@ def pull_stats():
                     p["inj"] = r["report_status"]
     league = player_usage(rows, players)
     add_snaps(players)
+    add_ngs(players)
+    add_depth(players)
     teams, tl = pull_team_and_usage()
     if tl:
         league.update(tl)
@@ -214,29 +219,6 @@ TEAMS = {"Arizona Cardinals": "ARI", "Atlanta Falcons": "ATL", "Baltimore Ravens
          "Minnesota Vikings": "MIN", "New England Patriots": "NE", "New Orleans Saints": "NO", "New York Giants": "NYG",
          "New York Jets": "NYJ", "Philadelphia Eagles": "PHI", "Pittsburgh Steelers": "PIT", "San Francisco 49ers": "SF",
          "Seattle Seahawks": "SEA", "Tampa Bay Buccaneers": "TB", "Tennessee Titans": "TEN", "Washington Commanders": "WAS"}
-
-
-def pull_injuries():
-    """ESPN's public injury feed (free, no key). The app also refreshes it live in the browser."""
-    try:
-        body, _ = get("https://site.api.espn.com/apis/site/v2/sports/football/nfl/injuries")
-        d = json.loads(body)
-    except Exception as e:
-        print(f"ESPN injuries unavailable: {e}", file=sys.stderr)
-        return
-    players = {}
-    for t in d.get("injuries", []):
-        team = TEAMS.get(t.get("displayName", ""), "")
-        for i in t.get("injuries", []):
-            a = i.get("athlete", {})
-            n = a.get("displayName") or a.get("fullName")
-            if not n:
-                continue
-            players[norm(n)] = {"n": n, "s": i.get("status") or (i.get("type") or {}).get("description", ""),
-                                "pos": (a.get("position") or {}).get("abbreviation", ""), "team": team,
-                                "note": (i.get("shortComment") or "")[:160], "src": "ESPN"}
-    json.dump({"updated": NOW.isoformat(), "players": players}, open("data/injuries.json", "w"), separators=(",", ":"))
-    print(f"injuries: {len(players)} players")
 
 
 # ---------------------------------------------------------------- advanced inputs
@@ -427,7 +409,155 @@ def track_openers(events):
     print(f"openers: {len(op)} events tracked")
 
 
+# ---------------------------------------------------------------- nflverse: NGS, depth charts, rosters, injuries, Elo
+def read_any(urls, gz=False):
+    for u in urls:
+        try:
+            if gz or u.endswith(".gz"):
+                rows = list(read_gz_csv(u))
+            else:
+                rows = read_csv([u])
+            if rows:
+                return rows
+        except Exception as e:
+            print(f"  {u}: {e}", file=sys.stderr)
+    return []
+
+
+def add_ngs(players):
+    """Next Gen Stats efficiency: CPOE, time to throw, RYOE/att, separation, YAC over expected, air-yard share."""
+    rel = "https://github.com/nflverse/nflverse-data/releases/download/nextgen_stats/"
+    spec = {"passing": {"cpoe": "completion_percentage_above_expectation", "ttt": "avg_time_to_throw"},
+            "rushing": {"ryoe": "rush_yards_over_expected_per_att", "eff": "efficiency"},
+            "receiving": {"sep": "avg_separation", "yacoe": "avg_yac_above_expectation", "iay": "avg_intended_air_yards",
+                          "ays": "percent_share_of_intended_air_yards"}}
+    n = 0
+    for kind, cols in spec.items():
+        rows = read_any([rel + f"ngs_{SEASON}_{kind}.csv.gz", rel + f"ngs_{kind}.csv.gz"])
+        rows = [r for r in rows if int(num(r.get("season"))) == SEASON and r.get("season_type", "REG") == "REG"]
+        wk = defaultdict(list)
+        for r in rows:
+            wk[norm(r.get("player_display_name", ""))].append(r)
+        for k, rs in wk.items():
+            p = players.get(k)
+            if not p:
+                continue
+            tot = [r for r in rs if int(num(r.get("week"))) == 0]
+            weekly = sorted([r for r in rs if int(num(r.get("week"))) > 0], key=lambda r: -int(num(r.get("week"))))
+            g = p.setdefault("ngs", {})
+            for short, col in cols.items():
+                vals = [num(r.get(col)) for r in weekly if r.get(col) not in (None, "", "NA")]
+                if tot and tot[0].get(col) not in (None, "", "NA"):
+                    g[short] = round(num(tot[0][col]), 3)
+                elif vals:
+                    g[short] = round(sum(vals) / len(vals), 3)
+                if vals:
+                    g[short + "_w"] = [round(v, 2) for v in vals[:8]]
+            n += 1
+    print(f"ngs: {n} player rows")
+
+
+def add_depth(players):
+    """Latest weekly depth chart: role rank at position (1 = starter)."""
+    rows = read_any([f"https://github.com/nflverse/nflverse-data/releases/download/depth_charts/depth_charts_{SEASON}.csv"])
+    if not rows:
+        return
+    stamp = lambda r: r.get("dt") or str(int(num(r.get("week")))).zfill(2)
+    latest = {}
+    for r in rows:
+        t = tm(r.get("team") or r.get("club_code") or "")
+        s = stamp(r)
+        if s > latest.get(t, ""):
+            latest[t] = s
+    n = 0
+    for r in rows:
+        t = tm(r.get("team") or r.get("club_code") or "")
+        if stamp(r) != latest.get(t):
+            continue
+        p = players.get(norm(r.get("player_name") or r.get("full_name") or ""))
+        rk = int(num(r.get("pos_rank") or r.get("depth_team"), 9))
+        pos = r.get("pos_abb") or r.get("depth_position") or r.get("position") or ""
+        if p and (p.get("dep") is None or rk < p["dep"]):
+            p["dep"], p["dpos"] = rk, pos
+            n += 1
+    print(f"depth: {n} players ranked")
+
+
+def pull_injuries():
+    """nflverse injury reports (latest week) + weekly roster reserve/IR status. Replaces the ESPN feed."""
+    rel = "https://github.com/nflverse/nflverse-data/releases/download/"
+    out = {}
+    inj = read_any([rel + f"injuries/injuries_{SEASON}.csv"])
+    if inj:
+        wk = max(int(num(r.get("week"))) for r in inj)
+        for r in inj:
+            if int(num(r.get("week"))) != wk:
+                continue
+            s = r.get("report_status") or ""
+            pr = r.get("practice_status") or ""
+            if not s and pr.lower().startswith("did not"):
+                s = "DNP (practice)"
+            if not s:
+                continue
+            n = r.get("full_name", "")
+            out[norm(n)] = {"n": n, "s": s, "pos": r.get("position", ""), "team": tm(r.get("team", "")),
+                            "note": " / ".join(x for x in (r.get("report_primary_injury"), pr) if x and x != "NA")[:160], "src": "nflverse"}
+    ros = read_any([rel + f"weekly_rosters/roster_weekly_{SEASON}.csv"])
+    if ros:
+        wk = max(int(num(r.get("week"))) for r in ros)
+        for r in ros:
+            if int(num(r.get("week"))) == wk and r.get("status") == "RES":
+                n = r.get("full_name", "")
+                out.setdefault(norm(n), {"n": n, "s": "Injured Reserve", "pos": r.get("position", ""),
+                                         "team": tm(r.get("team", "")), "note": "", "src": "nflverse"})
+    json.dump({"updated": NOW.isoformat(), "players": out}, open("data/injuries.json", "w"), separators=(",", ":"))
+    print(f"injuries: {len(out)} players")
+
+
+def elo_run(games, k=20, hfa=48):
+    """538-style Elo with margin-of-victory multiplier and 1/3 regression between seasons.
+    Returns (ratings, list of (game, pre-game home elo spread in points, home win prob))."""
+    import math
+    r, season, pre = defaultdict(lambda: 1505.0), None, []
+    for g in sorted(games, key=lambda g: (int(num(g["season"])), int(num(g["week"])), g.get("gameday", ""))):
+        s = int(num(g["season"]))
+        if s != season:
+            for t in list(r):
+                r[t] = r[t] * 2 / 3 + 1505 / 3
+            season = s
+        a, h = tm(g["away_team"]), tm(g["home_team"])
+        dr = r[h] - r[a] + (hfa if g.get("location", "Home") == "Home" else 0)
+        ph = 1 / (1 + 10 ** (-dr / 400))
+        pre.append((g, dr / 25, ph))
+        if g.get("result") in (None, "", "NA"):
+            continue
+        m = num(g["result"])
+        win = 1.0 if m > 0 else 0.0 if m < 0 else 0.5
+        wd = dr if m > 0 else -dr
+        mult = math.log(abs(m) + 1) * 2.2 / (max(wd, -400) * .001 + 2.2) if m != 0 else 1
+        d = k * mult * (win - ph)
+        r[h] += d; r[a] -= d
+    return r, pre
+
+
+def pull_elo():
+    try:
+        rows = read_csv(["https://raw.githubusercontent.com/nflverse/nfldata/master/data/games.csv"])
+    except Exception as e:
+        print(f"elo: {e}", file=sys.stderr); return
+    games = [g for g in rows if int(num(g.get("season"))) >= SEASON - 6]
+    ratings, pre = elo_run(games)
+    up = {}
+    for g, sp, ph in pre:
+        if int(num(g["season"])) == SEASON and g.get("result") in (None, "", "NA"):
+            up[f"{tm(g['away_team'])}-{tm(g['home_team'])}"] = {"sp": round(sp, 1), "ph": round(ph, 3), "wk": int(num(g["week"]))}
+    json.dump({"updated": NOW.isoformat(), "ratings": {t: round(v) for t, v in ratings.items()}, "games": up},
+              open("data/elo.json", "w"), separators=(",", ":"))
+    print(f"elo: {len(ratings)} teams, {len(up)} upcoming games")
+
+
 if __name__ == "__main__":
     pull_stats()
     pull_injuries()
+    pull_elo()
     pull_odds()
