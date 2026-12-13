@@ -12,7 +12,13 @@ from collections import defaultdict
 
 KEY = os.environ.get("ODDS_API_KEY", "").strip()
 BOOKS = os.environ.get("BOOKS", "fanduel,draftkings,betmgm,espnbet,fanatics,novig,bet365,williamhill_us,betrivers,hardrockbet")  # last 3: consensus only, not bet  # ESPN BET now returns as "theScore Bet"
-PROPS = os.environ.get("PROP_MARKETS", "player_pass_yds,player_rush_yds,player_reception_yds,player_receptions")
+ALL_PROPS = ("player_pass_yds,player_rush_yds,player_reception_yds,player_receptions,player_anytime_td,player_pass_tds,"
+             "player_rush_reception_yds,player_pass_attempts,player_pass_completions,player_rush_attempts,"
+             "player_reception_longest,player_pass_interceptions,player_tackles_assists,player_sacks,player_kicking_points,"
+             "player_field_goals,player_solo_tackles,player_rush_longest,player_pass_longest_completion,player_pass_rush_yds,"
+             "player_defensive_interceptions")  # priority order: first ones kept when credits are short
+PROPS = os.environ.get("PROP_MARKETS") or ALL_PROPS
+RESERVE = int(os.environ.get("CREDIT_RESERVE", "25"))
 NOW = dt.datetime.now(dt.timezone.utc)
 SEASON = int(os.environ.get("SEASON") or (NOW.year if NOW.month >= 8 else NOW.year - 1))
 DAYS = float(os.environ.get("DAYS_AHEAD", "7"))
@@ -57,11 +63,23 @@ def pull_odds():
         return
     events = odds("odds", markets="h2h,spreads,totals")
     cutoff = NOW + dt.timedelta(days=DAYS)
-    for ev in events:
-        start = dt.datetime.fromisoformat(ev["commence_time"].replace("Z", "+00:00"))
-        if start > cutoff:
-            continue
-        d = odds(f"events/{ev['id']}/odds", markets=PROPS)
+    soon = [ev for ev in events if dt.datetime.fromisoformat(ev["commence_time"].replace("Z", "+00:00")) <= cutoff]
+    mk = PROPS.split(",")
+    # spread credits over the scheduled runs left this month (Thu + Sun); the free tier resets on the 1st
+    d, runs = NOW.date(), 0
+    while d.month == NOW.month:
+        runs += d.weekday() in (3, 6)
+        d += dt.timedelta(days=1)
+    left = (int(num(remaining, 10**6)) - RESERVE) // max(runs, 1)
+    print(f"credits: {remaining} left, {runs} scheduled runs left this month -> {left} for this run", file=sys.stderr)
+    per = max(0, min(len(mk), left // max(len(soon), 1)))
+    if per < len(mk):
+        print(f"credit guard: {left} credits for {len(soon)} games -> keeping top {per} of {len(mk)} prop markets", file=sys.stderr)
+    mk = ",".join(mk[:per])
+    for ev in soon:
+        if not mk:
+            break
+        d = odds(f"events/{ev['id']}/odds", markets=mk)
         for b in (d or {}).get("bookmakers", []):
             tgt = next((x for x in ev["bookmakers"] if x["key"] == b["key"]), None)
             if tgt:
@@ -93,6 +111,30 @@ def norm(s):
 
 
 FIX = {"LA": "LAR", "JAC": "JAX", "WSH": "WAS", "OAK": "LV", "SD": "LAC", "STL": "LAR"}
+
+
+def g2(r, *cols):
+    for c in cols:
+        if r.get(c) not in (None, "", "NA"):
+            return num(r.get(c))
+    return 0.0
+
+
+OFF = ("QB", "RB", "WR", "TE", "FB")
+DEF = ("DE", "DT", "NT", "LB", "ILB", "OLB", "MLB", "CB", "S", "FS", "SS", "DB", "DL", "EDGE")
+EXTRA = {  # app market key -> value for this player-game (None = not applicable to this position)
+    "ptd": lambda r, pos: g2(r, "passing_tds") if pos == "QB" else None,
+    "int": lambda r, pos: g2(r, "passing_interceptions", "interceptions") if pos == "QB" else None,
+    "pry": lambda r, pos: g2(r, "passing_yards") + g2(r, "rushing_yards") if pos == "QB" else None,
+    "rry": lambda r, pos: g2(r, "rushing_yards") + g2(r, "receiving_yards") if pos in ("RB", "WR", "TE", "FB") else None,
+    "atd": lambda r, pos: g2(r, "rushing_tds") + g2(r, "receiving_tds") if pos in OFF else None,
+    "kp": lambda r, pos: 3 * g2(r, "fg_made") + g2(r, "pat_made") if pos == "K" else None,
+    "fg": lambda r, pos: g2(r, "fg_made") if pos == "K" else None,
+    "tka": lambda r, pos: g2(r, "def_tackles_solo") + g2(r, "def_tackle_assists", "def_tackles_with_assist") if pos in DEF else None,
+    "solo": lambda r, pos: g2(r, "def_tackles_solo") if pos in DEF else None,
+    "sack": lambda r, pos: g2(r, "def_sacks") if pos in DEF else None,
+    "dint": lambda r, pos: g2(r, "def_interceptions") if pos in DEF else None,
+}
 
 
 def pull_stats():
@@ -128,6 +170,10 @@ def pull_stats():
             if k in ("pass", "patt", "pcmp") and pos != "QB":
                 continue
             p["logs"][k].append(round(v, 1))
+        for k, fn in EXTRA.items():
+            v = fn(r, pos)
+            if v is not None:
+                p["logs"].setdefault(k, []).append(round(v, 1))
         if opp:
             g = allowed[opp][wk]
             if pos == "QB":

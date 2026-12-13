@@ -14,7 +14,7 @@ An NFL betting edge finder. It ranks player props, spreads, totals and moneyline
 
 - **Scheduled job** (`.github/workflows/update-data.yml`) runs Thu 6 PM ET (TNF through MNF) and Sun 11 AM ET (Sunday and Monday games). Edit `.github/run-now` to trigger a run anytime.
 - **Each run** pulls game lines plus four prop markets for every game in the next 7 days, and nflverse game logs, defense vs. position and injury reports.
-- **Credit cost** is about 3 + 4 per game, about 130 a week, roughly 560 a month. The Odds API free tier (500/month) won't cover that, so remove schedule lines or use a paid tier.
+- **Credit cost:** 21 prop markets cost about 21 credits per game per run. A credit guard divides your remaining credits across the runs left in the month and drops the lowest-priority markets first. On the free tier (500/month) expect the core markets on most runs; a paid tier gets every market every run.
 - **In-app pulls:** the Live and Data tabs can pull fresh prices from your browser with the key saved on the Data tab.
 
 ## Editing

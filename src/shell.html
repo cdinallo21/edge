@@ -133,7 +133,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 <section class="view" id="v-props">
 <h2 class="h2">Props lab</h2>
 <p class="note">Each prop blends the market's line with the player's game logs, last-5 form, the opponent's defense vs. his position, his hit rate and the game script. Tap one to see the build, then save it or override any input.</p>
-<div class="flt"><select id="pm"><option value="">All markets</option><option value="pass">Passing yards</option><option value="patt">Pass attempts</option><option value="pcmp">Completions</option><option value="rush">Rushing yards</option><option value="ratt">Rush attempts</option><option value="rec">Receiving yards</option><option value="recs">Receptions</option></select><select id="pg"></select><input id="pq" placeholder="Search player or team"><select id="ps"><option value="ev">Best EV</option><option value="gap">Biggest line gap</option><option value="kick">Kickoff</option></select></div>
+<div class="flt"><select id="pm"><option value="">All markets</option></select><select id="pg"></select><input id="pq" placeholder="Search player or team"><select id="ps"><option value="ev">Best EV</option><option value="gap">Biggest line gap</option><option value="kick">Kickoff</option></select></div>
 <div class="list" id="plist"></div>
 </section>
 
@@ -257,7 +257,7 @@ Novig, -136, 132</textarea><div class="scroll"><table class="bt" id="sco"></tabl
 <div class="two">
 <div class="panel"><h3>Live odds key</h3><p class="note" style="margin:0">Saved only in this browser and sent only to The Odds API. Pulls cover FanDuel, DraftKings, BetMGM, bet365, Fanatics, ESPN BET and Novig.</p>
 <input id="akey" type="password" placeholder="Odds API key" autocomplete="off">
-<div class="row2"><button type="button" id="rlines">Refresh lines (~3 credits)</button><button type="button" class="ghost" id="rall">Lines + all props (~3 + 4/game)</button></div><div class="note" id="rst2"></div></div>
+<div class="row2"><button type="button" id="rlines">Refresh lines (~3 credits)</button><button type="button" class="ghost" id="rall">Lines + all props (~3 + 21/game)</button></div><div class="note" id="rst2"></div></div>
 <div class="panel"><h3>What's loaded</h3><div id="srcs" class="note"></div></div>
 <div class="panel"><h3>Paste odds JSON</h3><textarea id="imp" rows="4" placeholder="Paste an Odds API response"></textarea><div class="row2"><button id="impb" type="button">Import</button><button class="ghost" id="rst" type="button">Clear my inputs</button></div><div class="note" id="impo"></div></div>
 <div class="panel" style="grid-column:1/-1"><h3>Backtest</h3><div id="btp"></div></div>
