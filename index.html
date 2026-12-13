@@ -93,6 +93,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 .sv{min-height:34px;padding:4px 10px;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line)}
 .sv.on{background:var(--py);border-color:var(--py);color:#fff}
 .sv.sm{min-height:36px;min-width:40px;padding:4px 8px}
+.sec{grid-column:1/-1;display:grid;gap:2px;margin:10px 0 2px}.sec h2{font-size:26px}.sec span{font-size:13px;color:var(--mute)}
 .empty{background:var(--card);border:2px dashed var(--line);border-radius:16px;padding:28px;display:grid;gap:4px;text-align:center}
 </style>
 <main>
@@ -105,7 +106,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 <div class="wrap">
 <div class="chips" id="bchips"><button data-f="all" class="on">All</button><button data-f="prop">Props</button><button data-f="Spread">Spreads</button><button data-f="Total">Totals</button><button data-f="ML">Moneylines</button><select id="minev" aria-label="Minimum EV"><option value="-99">Any EV</option><option value="0" selected>EV ≥ 0%</option><option value="2.5">EV ≥ 2.5%</option><option value="5">EV ≥ 5%</option></select><span class="note" id="bcount"></span></div>
 <div class="list cols" id="blist"></div>
-<p class="note">EV is the expected return per $1 at the listed price, from the model's probability. Tiers: A ≥ 8%, B 4–8%, C 1.5–4%. Plays under 2% EV get no stake. "Check" means the line is far from the player's averages or he has an injury tag. Units come from your bankroll on the Saved tab. Information only. Bet within your means: 1-800-GAMBLER.</p>
+<p class="note">EV is the expected return per $1 at the listed price, from the model's probability. Tiers: A ≥ 8%, B 4–8%, C 1.5–4%. Card plays get stakes. Leans between 1% and 1.5% get half a unit. "Check" means the line is far from the player's averages or he has an injury tag. Units come from your bankroll on the Saved tab. Information only. Bet within your means: 1-800-GAMBLER.</p>
 </div></section>
 
 <style>
@@ -219,7 +220,7 @@ Novig, -136, 132</textarea><div class="scroll"><table class="bt" id="sco"></tabl
 <h2 class="h2">Saved lines</h2>
 <p class="note">Sizing is half-Kelly on the model's probability, shrunk 35% toward the market's fair price, rounded to half units and capped. Your $350 starts at $10 units, 3 units max per bet and no more than 30% of the bankroll open at once. That's aggressive for growth, but one bad Sunday can't wipe you out. Grade each bet and enter the closing price to track CLV.</p>
 <div class="bsum" id="bsum"></div>
-<details class="bkset"><summary>Bankroll settings</summary><div class="inputs"><label>Starting bankroll $<input id="bk0" type="number"></label><label>1 unit $<input id="bku" type="number"></label><label>Max units per bet<input id="bkm" type="number" step=".5"></label><label>Kelly fraction<select id="bkf"><option value=".25">Quarter</option><option value=".5">Half</option><option value="1">Full (risky)</option></select></label><label>Max open exposure %<input id="bkc" type="number"></label></div></details>
+<details class="bkset"><summary>Bankroll settings</summary><div class="inputs"><label>Starting bankroll $<input id="bk0" type="number"></label><label>1 unit $<input id="bku" type="number"></label><label>Max units per bet<input id="bkm" type="number" step=".5"></label><label>Kelly fraction<select id="bkf"><option value=".25">Quarter</option><option value=".5">Half</option><option value="1">Full (risky)</option></select></label><label>Max open exposure %<input id="bkc" type="number"></label><label>Bets on the card<input id="bkn" type="number" min="5" max="40"></label></div></details>
 <div class="list" id="slist" style="margin-top:10px"></div>
 </section>
 
@@ -426,7 +427,7 @@ const ML={pass:'Pass yds',rush:'Rush yds',rec:'Rec yds',recs:'Receptions',patt:'
 const MK={player_pass_yds:'pass',player_rush_yds:'rush',player_reception_yds:'rec',player_receptions:'recs',player_pass_attempts:'patt',player_pass_completions:'pcmp',player_rush_attempts:'ratt'};
 const MKR=Object.fromEntries(Object.entries(MK).map(([k,v])=>[v,k]));
 const DV={pass:'pass',patt:'pass',pcmp:'pass',rush:'rush',ratt:'rush',rec:'rec',recs:'rec'};
-const BOOKS='fanduel,draftkings,betmgm,espnbet,fanatics,novig,bet365';
+const BOOKS='fanduel,draftkings,betmgm,espnbet,fanatics,novig,bet365,williamhill_us,betrivers,hardrockbet';
 const bookOK=b=>/fanduel|draftkings|betmgm|bet365|fanatics|espn|thescore|novig|consensus/i.test(String(b).replace(/\s/g,''));
 const nm=s=>String(s).toLowerCase().replace(/[.'’]/g,'').replace(/\b(jr|sr|ii|iii|iv)\b/g,'').replace(/\s+/g,' ').trim();
 const TN={'Arizona Cardinals':'ARI','Atlanta Falcons':'ATL','Baltimore Ravens':'BAL','Buffalo Bills':'BUF','Carolina Panthers':'CAR','Chicago Bears':'CHI','Cincinnati Bengals':'CIN','Cleveland Browns':'CLE','Dallas Cowboys':'DAL','Denver Broncos':'DEN','Detroit Lions':'DET','Green Bay Packers':'GB','Houston Texans':'HOU','Indianapolis Colts':'IND','Jacksonville Jaguars':'JAX','Kansas City Chiefs':'KC','Las Vegas Raiders':'LV','Los Angeles Chargers':'LAC','Los Angeles Rams':'LAR','Miami Dolphins':'MIA','Minnesota Vikings':'MIN','New England Patriots':'NE','New Orleans Saints':'NO','New York Giants':'NYG','New York Jets':'NYJ','Philadelphia Eagles':'PHI','Pittsburgh Steelers':'PIT','San Francisco 49ers':'SF','Seattle Seahawks':'SEA','Tampa Bay Buccaneers':'TB','Tennessee Titans':'TEN','Washington Commanders':'WAS'};
@@ -441,7 +442,7 @@ const isQ=s=>/questionable/i.test(String(s||''));
 const injOf=n=>INJ[nm(n)]||null;
 function injFromStats(){if(!STATS||!STATS.players)return;for(const k in STATS.players){const P=STATS.players[k];if(P.inj&&!INJ[k])INJ[k]={n:P.n,s:P.inj,pos:P.pos,team:P.team,src:'nflverse'}}}
 function parseEspnInj(d){const out={};(d.injuries||[]).forEach(T=>{const team=TN[T.displayName]||(T.team&&TN[T.team.displayName])||'';(T.injuries||[]).forEach(i=>{const a=i.athlete||{};const n=a.displayName||a.fullName;if(!n)return;out[nm(n)]={n,s:i.status||(i.type&&i.type.description)||'',pos:(a.position&&a.position.abbreviation)||'',team:team||(a.team&&TN[a.team.displayName])||'',note:String(i.shortComment||'').slice(0,160),src:'ESPN'}})});return out}
-let U=ld('edge-in',{p:{},g:{}}),SAVED=ld('edge-saved',[]),BK=ld('edge-bank',{start:350,unit:10,maxU:3,kf:.5,cap:30});
+let U=ld('edge-in',{p:{},g:{}}),SAVED=ld('edge-saved',[]),BK=ld('edge-bank',{start:350,unit:10,maxU:3,kf:.5,cap:30,card:20});
 const saveU=()=>sv('edge-in',U),saveS=()=>sv('edge-saved',SAVED),saveB=()=>sv('edge-bank',BK);
 
 /* ---------- models ---------- */
@@ -547,20 +548,21 @@ function usageEst(x,r){
 function moveOf(x,g){if(!g||!g.eid||!OPEN[g.eid])return null;const o=OPEN[g.eid].p&&OPEN[g.eid].p[nm(x.n)+'|'+MKR[x.m]];if(!o)return null;return{l:o[0],p:o[1],dl:+(x.l-o[0]).toFixed(1)}}
 
 /* ---------- plays + sizing ---------- */
-let PM={};
+let PM={},SCALE=1;
+const sz=(p,sc)=>{const z=size(p);if(!z.u||sc==null)return z;let u=Math.max(.5,Math.round(z.u*sc*2)/2);if(sc===0)u=z.u>=1?.5:z.u;return{u,usd:+(u*BK.unit).toFixed(2)}};
 function allPlays(){PM={};const out=[];
  PROPS.forEach(x=>{const r=propModel(x);if(r.out)return;const g=r.g;out.push({id:'p:'+x.id+':'+r.side,kind:'prop',t:'Prop',x,r,label:x.n+' '+r.side+' '+x.l,mkt:ML[x.m],meta:g?g.a+' @ '+g.h+' · '+g.k:'',price:r.price,book:r.book,p:r.p,pm:r.pm,e:r.e,flag:r.flag,why:r.why,q:r.IA.q,rank:r.flag?r.e*.25:r.e})});
  GAMES.forEach(g=>gameEdges(g).out.forEach(o=>out.push({id:o.id,kind:'game',t:o.t,label:o.side,mkt:o.t==='ML'?'Moneyline':o.t,meta:g.a+' @ '+g.h+' · '+g.k,price:o.price,book:o.book,p:o.p,pm:o.pm,e:o.e,flag:o.price>400,why:o.price>400?'Longshot: small edges on big underdogs are mostly noise':'',rank:o.price>400?o.e*.25:o.e})));
  out.sort((a,b)=>b.rank-a.rank);out.forEach(p=>PM[p.id]=p);return out}
 const pnl=s=>s.res==='W'?s.u*BK.unit*(dec(s.price)-1):s.res==='L'?-s.u*BK.unit:0;
 const bankNow=()=>BK.start+SAVED.reduce((t,s)=>t+pnl(s),0);
-function size(pl){const bank=bankNow(),pS=.65*pl.p+.35*(pl.pm??pl.p),b=dec(pl.price)-1,k=(b*pS-(1-pS))/b;if(k<=0||pl.e<.02)return{u:0,usd:0};let st=k*BK.kf*bank;if(pl.flag)st*=.5;if(pl.q)st*=.75;let u=Math.round(st/BK.unit*2)/2;u=cl(u,.5,BK.maxU);return{u,usd:+(u*BK.unit).toFixed(2)}}
-function toggleSave(id){const i=SAVED.findIndex(s=>s.id===id);if(i>=0)SAVED.splice(i,1);else{const p=PM[id];if(!p)return;const z=size(p);SAVED.unshift({id,label:p.label,mkt:p.mkt,meta:p.meta,price:p.price,book:p.book,p:p.p,pm:p.pm,e:p.e,flag:p.flag,u:z.u||.5,at:Date.now(),res:'',close:''})}saveS();renderAll()}
+function size(pl){const bank=bankNow(),pS=.65*pl.p+.35*(pl.pm??pl.p),b=dec(pl.price)-1,k=(b*pS-(1-pS))/b;if(k<=0||pl.e<.01)return{u:0,usd:0};let st=k*BK.kf*bank;if(pl.flag)st*=.5;if(pl.q)st*=.75;let u=Math.round(st/BK.unit*2)/2;u=cl(u,.5,BK.maxU);return{u,usd:+(u*BK.unit).toFixed(2)}}
+function toggleSave(id){const i=SAVED.findIndex(s=>s.id===id);if(i>=0)SAVED.splice(i,1);else{const p=PM[id];if(!p)return;const z=sz(p,SCALE);SAVED.unshift({id,label:p.label,mkt:p.mkt,meta:p.meta,price:p.price,book:p.book,p:p.p,pm:p.pm,e:p.e,flag:p.flag,u:z.u||.5,at:Date.now(),res:'',close:''})}saveS();renderAll()}
 
 /* ---------- views ---------- */
 const tierOf=p=>p.flag?'chk':p.e>=.08?'a':p.e>=.04?'b':p.e>=.015?'c':'x';
 const TL={a:'A',b:'B',c:'C',chk:'Check',x:''};
-function ticket(p,i){const z=size(p),on=SAVED.some(s=>s.id===p.id),t=tierOf(p);
+function ticket(p,i,sc){const z=sz(p,sc==null?1:sc),on=SAVED.some(s=>s.id===p.id),t=tierOf(p);
  return `<article class="tk t-${t}"><div class="tk-m"><div class="tk-k">${i!=null?`<span class="rk">${i+1}</span>`:''}<span>${esc(p.mkt)}</span><span>${esc(p.meta)}</span></div><h3>${esc(p.label)}</h3><div class="tk-s">${esc(fa(p.price))} <b>${esc(p.book)}</b> · model ${(p.p*100).toFixed(1)}% · fair ${fa(am(p.p))}</div>${p.flag?`<div class="tk-w">${esc(p.why)}. Verify news before betting.</div>`:''}</div>
  <div class="tk-r"><div class="tk-e">${pc(p.e)}</div>${TL[t]?`<span class="tg">${TL[t]}</span>`:''}<div class="tk-u">${z.u?z.u+'u · $'+z.usd:'pass'}</div><button class="sv ${on?'on':''}" data-save="${esc(p.id)}" aria-pressed="${on}">${on?'★ Saved':'☆ Save'}</button></div></article>`}
 let BF='all';
@@ -572,7 +574,15 @@ function renderBoard(){
  $('#stamp').textContent=STAMP+(INJT?' · injuries '+INJT:'');
  $('#field').innerHTML=top.map(p=>{const x=cl(p.e/.16,0,1)*88+4;return `<div class="lane"><div class="ln">${esc(p.label)}<span>${esc(p.kind==='prop'?p.mkt:p.meta.split(' · ')[0])}</span></div><div class="pyl" style="left:${x.toFixed(1)}%"><i></i><b>${pc(p.e)}</b></div></div>`}).join('');
  const f=all.filter(p=>(BF==='all'||(BF==='prop'?p.kind==='prop':p.t===BF))&&p.e>=min);
- $('#blist').innerHTML=f.length?f.slice(0,120).map(ticket).join(''):'<p class="note">Nothing clears that filter.</p>';
+ const wed=(()=>{const d=new Date();d.setHours(6,0,0,0);d.setDate(d.getDate()+((3-d.getDay()+7)%7||7));return d.getTime()})();
+ const tw=p=>{const g=p.kind==='prop'?(p.r&&p.r.g):GAMES.find(x=>p.id.startsWith('g:'+x.id+':'));const o=g?g.o:0;return !(o>1e9&&o>=wed)};
+ const now=f.filter(tw),later=f.filter(p=>!tw(p)),clean=now.filter(p=>!p.flag);
+ const gk=p=>p.meta.split(' · ')[0],pk=p=>p.kind==='prop'?p.x.n:p.id;const C=[],cg={},cm={},cp={};
+ for(const p of clean){if(C.length>=(BK.card||20))break;if(p.e<.005||(p.e<.015&&C.length>=12))continue;const g=gk(p),m=p.mkt;if((cg[g]||0)>=3||(cm[m]||0)>=8||cp[pk(p)])continue;C.push(p);cg[g]=(cg[g]||0)+1;cm[m]=(cm[m]||0)+1;cp[pk(p)]=1}
+ const cid=new Set(C.map(p=>p.id)),rest=now.filter(p=>!cid.has(p.id));
+ const raw=C.reduce((t,p)=>t+size(p).usd,0),cap=bankNow()*BK.cap/100,sc=raw>cap?cap/raw:1;SCALE=sc;
+ const stake=C.reduce((t,p)=>t+sz(p,sc).usd,0);
+ $('#blist').innerHTML=(C.length?`<div class="sec"><h2>Your card · ${C.length} bets</h2><span>$${stake.toFixed(0)} across the card (${(stake/bankNow()*100).toFixed(0)}% of bankroll)${sc<1?' · stakes scaled toward your '+BK.cap+'% cap (half-unit minimum)':''} · max 3 per game, 8 per market</span></div>`+C.map((p,i)=>ticket(p,i,sc)).join(''):'')+(rest.length?`<div class="sec"><h2>Leans and checks · ${rest.length}</h2><span>Smaller edges and flagged plays. Read the note before betting.</span></div>`+rest.slice(0,80).map((p,i)=>ticket(p,C.length+i,0)).join(''):'')+(later.length?`<div class="sec"><h2>Next week, early lines · ${later.filter(p=>p.e>=.015&&!p.flag).length} edges</h2><span>Lines open early and move. Revisit after Thursday's update.</span></div>`+later.filter(p=>p.e>0).slice(0,30).map((p,i)=>ticket(p,i,0)).join(''):'')||'<p class="note">Nothing clears that filter.</p>';
  $('#bcount').textContent=f.length+' shown';
 }
 function renderProps(){
@@ -582,7 +592,7 @@ function renderProps(){
  L.sort((a,b)=>s==='gap'?Math.abs(b.r.gap)-Math.abs(a.r.gap):s==='kick'?((a.r.g?.o??9e15)-(b.r.g?.o??9e15)):rk(b.r)-rk(a.r));
  $('#plist').innerHTML=L.map(({x,r})=>{const u=U.p[x.id]||{},id='p:'+x.id+':'+r.side,on=SAVED.some(s=>s.id===id),opp=r.g&&r.tm?(r.g.h===r.tm?'vs '+r.g.a:'@ '+r.g.h):'',t=tierOf(r),z=size({...r,price:r.price});
  const bars=r.S&&r.S.last.length?`<div class="spark" aria-label="Last ${r.S.last.length} games vs line">${[...r.S.last].reverse().map(v=>`<i class="${v>x.l?'ov':''}" style="height:${cl(v/(x.l*2)*100,4,100).toFixed(0)}%" title="${v}"></i>`).join('')}<em style="bottom:50%"></em></div><div class="note">Last ${r.S.last.length} games, oldest to newest. The line marks ${x.l}. Pink bars went over.</div>`:'';
- const bk=x.bk&&x.bk.length?`<div class="scroll"><table class="bt"><tr><th>Book</th><th>Over ${x.l}</th><th>Under</th></tr>${x.bk.map(b=>`<tr><td>${esc(b.b)}</td><td>${fa(b.o)}</td><td>${fa(b.u)}</td></tr>`).join('')}</table></div>`:'';
+ const bk=x.bk&&x.bk.length?`<div class="scroll"><table class="bt"><tr><th>Book</th><th>Over ${x.l}</th><th>Under</th></tr>${x.bk.map(b=>`<tr><td>${esc(b.b)}${bookOK(b.b)?'':' <span class="note">(ref only)</span>'}</td><td>${fa(b.o)}</td><td>${fa(b.u)}</td></tr>`).join('')}</table></div>`:'';
  return `<details class="pr t-${t}" data-id="${esc(x.id)}"><summary><div class="pr-m"><div class="tk-k"><span>${esc(ML[x.m])}</span><span>${esc(r.tm||'')} ${esc(opp)}</span>${r.inj?`<span class="inj">${esc(r.inj)}</span>`:''}</div><h3>${esc(x.n)} <em>${r.side} ${x.l}</em></h3><div class="tk-s">O ${fa(x.o)} / U ${fa(x.u)} · proj <b>${r.proj.toFixed(1)}</b> · ${(r.p*100).toFixed(1)}%${r.hits!=null?' · L10 hit '+Math.round(r.hits)+'/10':''}</div></div><div class="tk-r">${r.out?'<div class="tk-e" style="color:#b3261e">OUT</div>':`<div class="tk-e">${pc(r.e)}</div>${TL[t]?`<span class="tg">${TL[t]}</span>`:''}`}</div></summary>
  <div class="pd">${r.why?`<div class="tk-w">${esc(r.why)}. Books move this far for injuries, QB changes or role news. Confirm before betting.</div>`:''}${r.IA.notes.length?`<div class="injb"><b>Injury impact</b>${r.IA.notes.map(n=>`<div>${esc(n)}</div>`).join('')}<div class="note">Projection ×${r.IA.m.toFixed(3)} from injuries</div></div>`:''}${bars}
  ${r.US?`<div class="injb" style="background:var(--bg)"><b>Volume model</b><div>${Object.entries(r.US.parts).filter(e=>e[1]).map(e=>esc({plays:'Team plays',passRate:'Pass rate',teamAtt:'Team pass att',teamRush:'Team rushes',defPass:'Opp pass D ×',defRush:'Opp run D ×',wx:'Weather',tgtShare:'Target share',targets:'Proj. targets',carryShare:'Carry share',carries:'Proj. carries',snapLast:'Snap % last',qbAtt:'QB att proj.',snapAvg:'Snap % avg'}[e[0]]+': '+e[1])).join(' · ')}</div><div class="note">Volume × efficiency estimate ${r.us.toFixed(1)} (${(r.wU*100).toFixed(0)}% weight)</div></div>`:''}${r.MV?`<div class="note">Opened ${r.MV.l} at ${fa(r.MV.p)} · now ${x.l}${r.MV.dl?` · line moved ${r.MV.dl>0?'up':'down'} ${Math.abs(r.MV.dl)} (market leaning ${r.MV.dl>0?'over':'under'})`:''}</div>`:''}
@@ -608,7 +618,7 @@ function renderSaved(){
  $('#slist').innerHTML=SAVED.length?SAVED.map((s,i)=>{const p=PM[s.id],now=p?p.price:null,cur=p?size(p).u:null,clv=num(s.close)!=null?dec(s.price)/dec(+s.close)-1:null;
  return `<article class="sl ${s.res?'done':''}" data-i="${i}"><div class="sl-t"><div><div class="tk-k"><span>${esc(s.mkt)}</span><span>${esc(s.meta)}</span></div><h3>${esc(s.label)}</h3><div class="tk-s">Saved at ${fa(s.price)} ${esc(s.book)} · EV then ${pc(s.e)}${now!=null&&now!==s.price?' · now '+fa(now):''}${cur!=null&&cur!==s.u&&!s.res?' · model now says '+cur+'u':''}</div></div><div class="sl-u"><input data-f="u" type="number" step=".5" min="0" value="${s.u}" aria-label="Units"><span>units · $${(s.u*BK.unit).toFixed(0)}</span></div></div>
  <div class="res">${['W','L','P'].map(r=>`<button data-r="${r}" class="${s.res===r?'on':''}">${{W:'Won',L:'Lost',P:'Push'}[r]}</button>`).join('')}<label>Closing price<input data-f="close" type="number" value="${esc(s.close)}" placeholder="e.g. -125"></label>${clv!=null?`<span class="clv ${clv>0?'up':'dn'}">CLV ${pc(clv)}</span>`:''}${s.res?`<span class="clv ${pnl(s)>=0?'up':'dn'}">${pnl(s)>=0?'+':'−'}$${Math.abs(pnl(s)).toFixed(2)}</span>`:''}<button data-x="1" class="del" aria-label="Remove">Remove</button></div></article>`}).join(''):'<div class="empty"><b>Your slip is empty.</b><span>Tap ☆ Save on any ticket and it lands here with a unit size.</span></div>';
- ['bk0','bku','bkm','bkf','bkc'].forEach((id,j)=>{const k=['start','unit','maxU','kf','cap'][j];if(document.activeElement!==$('#'+id))$('#'+id).value=BK[k]})}
+ ['bk0','bku','bkm','bkf','bkc','bkn'].forEach((id,j)=>{const k=['start','unit','maxU','kf','cap','card'][j];if(document.activeElement!==$('#'+id))$('#'+id).value=BK[k]})}
 
 /* ---------- live ---------- */
 const rem=(q,c)=>{const m=String(c).split(':');const left=(+m[0]||0)+(+m[1]||0)/60;q=cl(+q||1,1,5);if(q===5)return{el:60,r:Math.max(left,0)/60};const el=(q-1)*15+(15-cl(left,0,15));return{el,r:Math.max(60-el,0)/60}};
@@ -646,7 +656,7 @@ function ingest(evs,replace){
  if(!Array.isArray(evs))evs=[evs];if(replace){GAMES=[];PROPS=PROPS.filter(()=>false)}let ng=0,np=0;
  evs.forEach(E=>{const A=TN[E.away_team],H=TN[E.home_team];if(!A||!H)return;
   let g=GAMES.find(x=>x.a===A&&x.h===H);const bm=[],bs=[],bt=[],pp={};
-  (E.bookmakers||[]).forEach(B=>{const bn=String(B.title||B.key||'Book').slice(0,24);if(!bookOK(bn))return;(B.markets||[]).forEach(M=>{const oc=M.outcomes||[];
+  (E.bookmakers||[]).forEach(B=>{const bn=String(B.title||B.key||'Book').slice(0,24);(B.markets||[]).forEach(M=>{const oc=M.outcomes||[];
    if(M.key==='h2h'){const a=oc.find(o=>o.name===E.away_team),h=oc.find(o=>o.name===E.home_team);if(a&&h)bm.push({b:bn,a:+a.price,h:+h.price})}
    else if(M.key==='spreads'){const a=oc.find(o=>o.name===E.away_team),h=oc.find(o=>o.name===E.home_team);if(h&&h.point!=null)bs.push({b:bn,l:+h.point,pa:a?+a.price:null,ph:+h.price})}
    else if(M.key==='totals'){const o=oc.find(x=>x.name==='Over'),u=oc.find(x=>x.name==='Under');if(o&&o.point!=null)bt.push({b:bn,l:+o.point,o:+o.price,u:u?+u.price:null})}
@@ -660,7 +670,7 @@ function ingest(evs,replace){
   if(bm.length||bs.length||bt.length)ng++;
   Object.values(pp).forEach(P=>{const cnt={};P.rows.forEach(r=>cnt[r.l]=(cnt[r.l]||0)+1);const L=+Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
    const ov=P.rows.filter(r=>r.l===L&&r.side==='Over'),un=P.rows.filter(r=>r.l===L&&r.side==='Under');if(!ov.length||!un.length)return;
-   const bo=[...ov].sort((a,b)=>dec(b.p)-dec(a.p))[0],bu=[...un].sort((a,b)=>dec(b.p)-dec(a.p))[0];
+   const bo=[...ov].filter(r=>bookOK(r.b)).sort((a,b)=>dec(b.p)-dec(a.p))[0],bu=[...un].filter(r=>bookOK(r.b)).sort((a,b)=>dec(b.p)-dec(a.p))[0];if(!bo||!bu)return;
    const books=[...new Set(P.rows.filter(r=>r.l===L).map(r=>r.b))].map(b=>({b,o:(ov.find(r=>r.b===b)||{}).p,u:(un.find(r=>r.b===b)||{}).p}));
    const id=(P.n+'|'+P.m).replace(/\W/g,''),old=PROPS.find(x=>x.id===id),sp=STATS&&STATS.players?STATS.players[nm(P.n)]:null;
    const tm=old&&old.tm?old.tm:sp&&(sp.team===A||sp.team===H)?sp.team:null;
@@ -729,7 +739,7 @@ $('#plist').addEventListener('change',e=>{const i=e.target.closest('input[data-k
 $('#glist').addEventListener('change',e=>{const i=e.target.closest('input[data-k]');if(!i)return;const id=i.closest('.gm').dataset.g;(U.g[id]=U.g[id]||{})[i.dataset.k]=i.value;saveU();renderAll()});
 $('#slist').addEventListener('click',e=>{const c=e.target.closest('.sl');if(!c)return;const s=SAVED[+c.dataset.i];const r=e.target.closest('[data-r]');if(r){s.res=s.res===r.dataset.r?'':r.dataset.r;saveS();renderAll()}if(e.target.closest('[data-x]')){SAVED.splice(+c.dataset.i,1);saveS();renderAll()}});
 $('#slist').addEventListener('change',e=>{const c=e.target.closest('.sl'),i=e.target.closest('input[data-f]');if(!c||!i)return;const s=SAVED[+c.dataset.i];s[i.dataset.f]=i.dataset.f==='u'?Math.max(0,+i.value||0):i.value;saveS();renderAll()});
-['bk0','bku','bkm','bkf','bkc'].forEach((id,j)=>$('#'+id).addEventListener('change',()=>{const k=['start','unit','maxU','kf','cap'][j];const v=+$('#'+id).value;if(v>0){BK[k]=v;saveB();renderAll()}}));
+['bk0','bku','bkm','bkf','bkc','bkn'].forEach((id,j)=>$('#'+id).addEventListener('change',()=>{const k=['start','unit','maxU','kf','cap','card'][j];const v=+$('#'+id).value;if(v>0){BK[k]=v;saveB();renderAll()}}));
 $('#lg').addEventListener('input',fillLG);$('#lp').addEventListener('input',fillLP);
 $$('#v-live input,#v-live select').forEach(i=>{if(['lg','lp','lgauto','lpauto'].includes(i.id))return;i.addEventListener('input',()=>{liveGame();liveProp()})});
 $('#sc').addEventListener('input',stale);

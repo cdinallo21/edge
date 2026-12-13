@@ -93,6 +93,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 .sv{min-height:34px;padding:4px 10px;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line)}
 .sv.on{background:var(--py);border-color:var(--py);color:#fff}
 .sv.sm{min-height:36px;min-width:40px;padding:4px 8px}
+.sec{grid-column:1/-1;display:grid;gap:2px;margin:10px 0 2px}.sec h2{font-size:26px}.sec span{font-size:13px;color:var(--mute)}
 .empty{background:var(--card);border:2px dashed var(--line);border-radius:16px;padding:28px;display:grid;gap:4px;text-align:center}
 </style>
 <main>
@@ -105,7 +106,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 <div class="wrap">
 <div class="chips" id="bchips"><button data-f="all" class="on">All</button><button data-f="prop">Props</button><button data-f="Spread">Spreads</button><button data-f="Total">Totals</button><button data-f="ML">Moneylines</button><select id="minev" aria-label="Minimum EV"><option value="-99">Any EV</option><option value="0" selected>EV ≥ 0%</option><option value="2.5">EV ≥ 2.5%</option><option value="5">EV ≥ 5%</option></select><span class="note" id="bcount"></span></div>
 <div class="list cols" id="blist"></div>
-<p class="note">EV is the expected return per $1 at the listed price, from the model's probability. Tiers: A ≥ 8%, B 4–8%, C 1.5–4%. Plays under 2% EV get no stake. "Check" means the line is far from the player's averages or he has an injury tag. Units come from your bankroll on the Saved tab. Information only. Bet within your means: 1-800-GAMBLER.</p>
+<p class="note">EV is the expected return per $1 at the listed price, from the model's probability. Tiers: A ≥ 8%, B 4–8%, C 1.5–4%. Card plays get stakes. Leans between 1% and 1.5% get half a unit. "Check" means the line is far from the player's averages or he has an injury tag. Units come from your bankroll on the Saved tab. Information only. Bet within your means: 1-800-GAMBLER.</p>
 </div></section>
 
 <style>
@@ -219,7 +220,7 @@ Novig, -136, 132</textarea><div class="scroll"><table class="bt" id="sco"></tabl
 <h2 class="h2">Saved lines</h2>
 <p class="note">Sizing is half-Kelly on the model's probability, shrunk 35% toward the market's fair price, rounded to half units and capped. Your $350 starts at $10 units, 3 units max per bet and no more than 30% of the bankroll open at once. That's aggressive for growth, but one bad Sunday can't wipe you out. Grade each bet and enter the closing price to track CLV.</p>
 <div class="bsum" id="bsum"></div>
-<details class="bkset"><summary>Bankroll settings</summary><div class="inputs"><label>Starting bankroll $<input id="bk0" type="number"></label><label>1 unit $<input id="bku" type="number"></label><label>Max units per bet<input id="bkm" type="number" step=".5"></label><label>Kelly fraction<select id="bkf"><option value=".25">Quarter</option><option value=".5">Half</option><option value="1">Full (risky)</option></select></label><label>Max open exposure %<input id="bkc" type="number"></label></div></details>
+<details class="bkset"><summary>Bankroll settings</summary><div class="inputs"><label>Starting bankroll $<input id="bk0" type="number"></label><label>1 unit $<input id="bku" type="number"></label><label>Max units per bet<input id="bkm" type="number" step=".5"></label><label>Kelly fraction<select id="bkf"><option value=".25">Quarter</option><option value=".5">Half</option><option value="1">Full (risky)</option></select></label><label>Max open exposure %<input id="bkc" type="number"></label><label>Bets on the card<input id="bkn" type="number" min="5" max="40"></label></div></details>
 <div class="list" id="slist" style="margin-top:10px"></div>
 </section>
 
