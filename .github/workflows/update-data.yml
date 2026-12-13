@@ -1,0 +1,37 @@
+name: Update odds and stats
+
+on:
+  workflow_dispatch: {}
+  schedule:
+    # Times are UTC. ET = UTC-5 in winter.
+    - cron: "7 14 * * 4"   # Thu 9:07 AM ET: early-week lines + props
+    - cron: "7 15 * * 0"   # Sun 10:07 AM ET: inactives-adjusted Sunday board
+    - cron: "37 19 * * 0"  # Sun 2:37 PM ET: late window + SNF
+    - cron: "7 21 * * 1"   # Mon 4:07 PM ET: MNF
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Build data
+        env:
+          ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
+        run: python scripts/build_data.py
+      - name: Commit
+        run: |
+          git config user.name "edge-bot"
+          git config user.email "edge-bot@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "data: refresh $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push

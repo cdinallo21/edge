@@ -1,0 +1,279 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0c3a23">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Edge</title>
+<meta name="claude:search" content="Edge is an NFL betting edge finder. It ranks player props, spreads, totals and moneylines by expected value across major sportsbooks, sizes bets in units for a saved slip, and has a live in-game calculator and an AI analyst. The look is a night football field: turf green, chalk lines and pylon orange, with bet slips shaped like tickets.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f1e8,#07150e);--ink:light-dark(#0b2416,#eef3e9);--card:light-dark(#fffdf6,#0f2619);--mute:light-dark(#5b6d60,#93a99a);--line:light-dark(#dcd8c8,#1f3d2b);--turf:#0c3a23;--turf2:#11492c;--chalk:#f4f2ea;--py:#ff5a1f;--pybg:light-dark(#ffe6db,#3b1a0d);--dn:light-dark(#8a958c,#6f8576)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+input,select,textarea{font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;min-height:44px;background:var(--py);color:#fff;font-weight:700}
+button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+:focus-visible{outline:3px solid var(--py);outline-offset:2px}
+pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}a{color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+.note{font-size:13px;color:var(--mute)}
+.up{color:var(--py);font-weight:700}.dn{color:var(--dn)}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<style>
+.top{background:var(--turf);color:var(--chalk);padding:calc(10px + env(safe-area-inset-top)) 0 0}
+.tb{display:flex;align-items:center;gap:12px}
+@media(max-width:420px){.wk{display:none}}
+.logo{font:800 30px/1 'Barlow Condensed',sans-serif;display:flex;align-items:center;gap:8px}
+.logo i{width:10px;height:26px;background:var(--py);border-radius:2px;transform:skewX(-14deg)}
+.wk{font-size:13px;opacity:.8}
+.tl{margin-left:auto;display:flex;gap:4px}
+.tl a{color:var(--chalk);text-decoration:none;font-size:14px;font-weight:600;padding:8px 10px;border-radius:8px;opacity:.8}
+.tl a.on{opacity:1;background:var(--turf2)}
+.hero{position:relative;padding:18px 0 22px;background:linear-gradient(var(--turf),var(--turf2))}
+.hero h1{font-size:clamp(34px,7vw,56px);color:var(--chalk);max-width:16ch}
+.hero .bs{color:#ffb08f;font-weight:600;margin-top:6px}
+.hero .st{color:var(--chalk);opacity:.65;font-size:13px;margin-top:4px}
+.field{margin-top:16px;border-radius:14px;overflow:hidden;position:relative;background:
+ linear-gradient(90deg,transparent 92%,rgba(255,90,31,.28) 92%),
+ repeating-linear-gradient(90deg,transparent 0 calc(8.8% - 1px),rgba(244,242,234,.32) calc(8.8% - 1px) 8.8%),
+ repeating-linear-gradient(180deg,#155a35 0 44px,#13522f 44px 88px);border:2px solid rgba(244,242,234,.5)}
+.yd{display:flex;justify-content:space-between;padding:6px 6% 0 5%;font:700 12px 'Barlow Condensed','Arial Narrow',sans-serif;color:rgba(244,242,234,.55)}
+.lane{position:relative;height:52px;border-top:1px solid rgba(244,242,234,.12)}
+.ln{position:absolute;left:10px;right:12%;top:4px;color:var(--chalk);font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #0008}
+.ln span{font-weight:500;font-size:11px;opacity:.75;margin-left:6px}
+.pyl{position:absolute;top:24px;transform:translateX(-50%);display:flex;align-items:center;gap:4px}
+.pyl i{width:10px;height:20px;background:var(--py);border-radius:3px;box-shadow:0 0 0 2px #0004}
+.pyl b{font:800 16px 'Barlow Condensed','Arial Narrow',sans-serif;color:#fff;background:#0009;padding:0 5px;border-radius:4px}
+.ez{position:absolute;right:1.5%;top:50%;transform:translateY(-50%) rotate(-90deg);font:800 14px 'Barlow Condensed','Arial Narrow',sans-serif;color:rgba(255,255,255,.55);white-space:nowrap}
+.legend{color:var(--chalk);opacity:.65;font-size:12px;margin-top:6px}
+nav.bar{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--turf);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 6px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px #0003}
+nav.bar a{color:var(--chalk);text-decoration:none;display:grid;justify-items:center;gap:1px;padding:6px 0;font-size:12px;font-weight:600;opacity:.7;border-radius:10px;position:relative}
+nav.bar a svg{width:22px;height:22px}
+nav.bar a.on{opacity:1;background:var(--turf2)}nav.bar a.on svg{color:var(--py)}
+#nsv{position:absolute;top:2px;right:calc(50% - 22px);background:var(--py);color:#fff;font-size:11px;border-radius:99px;padding:0 6px;font-weight:800}
+#nsv:empty{display:none}
+@media(min-width:900px){nav.bar{left:50%;right:auto;transform:translateX(-50%);width:560px;bottom:12px;border-radius:16px}}
+</style>
+<header class="top"><div class="wrap tb"><div class="logo"><i></i>Edge</div><div class="wk" id="wk">NFL · 7 books</div>
+<div class="tl"><a href="#tools" data-nav>Tools</a><a href="#ask" data-nav>Ask</a><a href="#data" data-nav>Data</a></div></div></header>
+
+<style>
+section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
+#v-board{padding-top:0}
+.h2{font-size:clamp(28px,5vw,40px);margin:4px 0 6px}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:16px 0 10px;align-items:center;scrollbar-width:none}
+.chips button{flex:none;min-height:38px;padding:6px 14px;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:14px;font-weight:600}
+.chips button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.chips select{width:auto;flex:none;min-height:38px;padding:6px 10px;font-size:14px}
+.list{display:grid;gap:10px}
+@media(min-width:900px){.list.cols{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.tk,.pr,.sl{background:var(--card);border:1px solid var(--line);border-radius:16px;position:relative}
+.tk{display:grid;grid-template-columns:minmax(0,1fr) 112px}
+.tk::before,.pr::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 3px 3px 0;background:var(--line)}
+.t-a::before{background:var(--py)}.t-b::before{background:#ff9a6e}.t-c::before{background:#7fb08f}.t-chk::before{background:#c99a00}
+.tk-m{padding:12px 12px 12px 18px}
+.tk-k{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--mute);font-weight:500}
+.tk-k .rk{font:800 13px 'Barlow Condensed','Arial Narrow',sans-serif;color:var(--ink)}
+.tk h3{font-size:22px;margin:2px 0}
+.tk-s{font-size:13px;color:var(--mute)}.tk-s b{color:var(--ink);font-weight:600}
+.tk-w{font-size:13px;color:light-dark(#8a6400,#e0b32a);margin-top:4px;font-weight:600}
+.tk-r{border-left:2px dashed var(--line);padding:12px 10px;display:grid;justify-items:center;align-content:center;gap:4px;text-align:center;position:relative}
+.tk-r::before,.tk-r::after{content:"";position:absolute;left:-9px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}
+.tk-r::before{top:-9px}.tk-r::after{bottom:-9px}
+.tk-e{font:800 26px/1 'Barlow Condensed','Arial Narrow',sans-serif}
+.t-a .tk-e,.t-b .tk-e{color:var(--py)}.t-x .tk-e{color:var(--dn)}
+.tg{font-size:11px;font-weight:800;padding:1px 8px;border-radius:99px;background:var(--pybg);color:var(--py)}
+.t-c .tg{background:transparent;border:1px solid var(--line);color:var(--mute)}.t-chk .tg{background:light-dark(#fff1c2,#3a2e05);color:light-dark(#8a6400,#e0b32a)}
+.tk-u{font-size:12px;font-weight:600;color:var(--mute)}
+.sv{min-height:34px;padding:4px 10px;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line)}
+.sv.on{background:var(--py);border-color:var(--py);color:#fff}
+.sv.sm{min-height:36px;min-width:40px;padding:4px 8px}
+.empty{background:var(--card);border:2px dashed var(--line);border-radius:16px;padding:28px;display:grid;gap:4px;text-align:center}
+</style>
+<main>
+<section class="view" id="v-board">
+<div class="hero"><div class="wrap">
+<h1 id="bh">Loading the board…</h1><div class="bs" id="bsub"></div><div class="st" id="stamp"></div>
+<div class="field" aria-label="Top plays charted by edge, 0 to 8 percent and up"><div class="yd"><span>0%</span><span>2%</span><span>4%</span><span>6%</span><span>8%+</span></div><div id="field"></div><div class="ez">EDGE ZONE</div></div>
+<div class="legend">Each pylon is one of the six best plays. The farther downfield, the bigger the edge over the price.</div>
+</div></div>
+<div class="wrap">
+<div class="chips" id="bchips"><button data-f="all" class="on">All</button><button data-f="prop">Props</button><button data-f="Spread">Spreads</button><button data-f="Total">Totals</button><button data-f="ML">Moneylines</button><select id="minev" aria-label="Minimum EV"><option value="-99">Any EV</option><option value="0" selected>EV ≥ 0%</option><option value="2.5">EV ≥ 2.5%</option><option value="5">EV ≥ 5%</option></select><span class="note" id="bcount"></span></div>
+<div class="list cols" id="blist"></div>
+<p class="note">EV is the expected return per $1 at the listed price, from the model's probability. Tiers: A ≥ 5%, B 2.5–5%, C 0.5–2.5%. "Check" means the line is far from the player's averages or he has an injury tag. Units come from your bankroll on the Saved tab. Information only. Bet within your means: 1-800-GAMBLER.</p>
+</div></section>
+
+<style>
+.flt{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:8px;margin:12px 0}
+.pr summary{list-style:none;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) 92px}
+.pr summary::-webkit-details-marker{display:none}
+.pr-m{padding:12px 12px 12px 18px}.pr h3{font-size:21px;margin:2px 0}.pr h3 em{font-style:normal;color:var(--py)}
+.pr .tk-r{border-left:2px dashed var(--line)}
+.inj{color:#fff;background:#b3261e;border-radius:6px;padding:0 6px;font-weight:700}
+.pd{padding:0 14px 14px 18px;display:grid;gap:10px}
+.spark{height:70px;display:flex;align-items:flex-end;gap:4px;position:relative;background:var(--bg);border-radius:10px;padding:6px 8px}
+.spark i{flex:1;background:var(--dn);border-radius:3px 3px 0 0;opacity:.7}.spark i.ov{background:var(--py);opacity:1}
+.spark em{position:absolute;left:6px;right:6px;border-top:2px dashed var(--ink);opacity:.5}
+.kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr));gap:6px}
+.kv div{background:var(--bg);border-radius:10px;padding:7px 9px}.kv span{display:block;font-size:11px;color:var(--mute)}.kv b{font:700 19px 'Barlow Condensed','Arial Narrow',sans-serif}
+.inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px}
+.inputs.two{grid-template-columns:repeat(2,minmax(0,1fr))}
+.inputs label{font-size:12px;color:var(--mute);display:grid;gap:3px}
+.row2{display:flex;gap:8px;flex-wrap:wrap}
+.bt{font-size:13px;border-collapse:collapse;width:100%}.bt td,.bt th{padding:5px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.bt th{color:var(--mute);font-weight:600}
+</style>
+<div class="wrap">
+<section class="view" id="v-props">
+<h2 class="h2">Props lab</h2>
+<p class="note">Each prop blends the market's line with the player's game logs, last-5 form, the opponent's defense vs. his position, his hit rate and the game script. Tap one to see the build, then save it or override any input.</p>
+<div class="flt"><select id="pm"><option value="">All markets</option><option value="pass">Passing yards</option><option value="patt">Pass attempts</option><option value="pcmp">Completions</option><option value="rush">Rushing yards</option><option value="ratt">Rush attempts</option><option value="rec">Receiving yards</option><option value="recs">Receptions</option></select><select id="pg"></select><input id="pq" placeholder="Search player or team"><select id="ps"><option value="ev">Best EV</option><option value="gap">Biggest line gap</option><option value="kick">Kickoff</option></select></div>
+<div class="list" id="plist"></div>
+</section>
+
+<style>
+.gm{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+.sb{background:var(--turf);color:var(--chalk);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:12px 14px}
+.sb .tm b{font:800 38px/1 'Barlow Condensed','Arial Narrow',sans-serif;display:block}.sb .tm span{font-size:13px;opacity:.75}.sb .tm.r{text-align:right}
+.sb .at{text-align:center;display:grid;font-size:12px;opacity:.9}.sb .at b{font:700 18px 'Barlow Condensed','Arial Narrow',sans-serif;color:#ffb08f}
+.wp{height:6px;background:var(--chalk);}.wp i{display:block;height:100%;background:var(--py)}
+.gm>.note{padding:8px 14px 0}
+.ge{padding:8px 14px;display:grid;gap:2px}
+.gl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:15px}
+.gl em{font-style:normal;color:var(--mute);font-size:13px}
+.bkd{padding:0 14px 8px}.bkd summary{cursor:pointer;font-size:14px;font-weight:600;padding:6px 0}
+.gm .inputs{padding:0 14px 14px}
+</style>
+<section class="view" id="v-games">
+<h2 class="h2">Matchups</h2>
+<p class="note">The win bar is the model's fair probability. It blends the no-vig moneyline, Kalshi and the spread. Every side, total and moneyline is priced against your books' best number. Enter your own line to override the model.</p>
+<div class="list cols" id="glist" style="margin-top:12px"></div>
+</section>
+
+<style>
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:14px;margin-top:12px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;display:grid;gap:10px;align-content:start}
+.panel h3{font-size:24px}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr));gap:8px}
+.f label{font-size:12px;color:var(--mute);display:grid;gap:3px}
+.score{background:#091f13;color:var(--chalk);border-radius:14px;padding:12px;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;border:3px solid #1d3b29}
+.score .sd{display:grid;justify-items:center;gap:2px}
+.score .sd b{font:800 22px 'Barlow Condensed','Arial Narrow',sans-serif}
+.score input{background:#000;border:1px solid #2b4d38;color:#ffcf5a;font:800 40px/1 'Barlow Condensed','Arial Narrow',sans-serif;text-align:center;padding:4px;border-radius:8px;max-width:110px}
+.score .clk{display:grid;gap:6px;justify-items:center}.score .clk input{font-size:24px;max-width:90px;color:var(--chalk)}
+.score .clk span{font-size:11px;opacity:.7}
+.out{background:var(--turf);color:var(--chalk);border-radius:12px;padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr));gap:10px}
+.out span{display:block;font-size:11px;opacity:.75}.out b{font:700 21px 'Barlow Condensed','Arial Narrow',sans-serif}
+.out .call{grid-column:1/-1;font-weight:700;font-size:15px}.out .call.go{color:#ffb08f}
+.pull{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.pull label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}.pull input{width:auto}
+</style>
+<section class="view" id="v-live">
+<h2 class="h2">Live terminal</h2>
+<p class="note">Pull the live price from your books, or type it in. The model blends the pregame projection with the in-game pace and prices the time left. On your GitHub site, Pull grabs the best live prices across your 7 books.</p>
+<div class="two">
+<div class="panel"><h3>Game: total, spread, moneyline</h3>
+<label class="note" style="display:grid;gap:3px">Game<select id="lg"></select></label>
+<div class="score"><div class="sd"><b id="lan">AWY</b><input id="las" type="number" inputmode="numeric" value="0" aria-label="Away score"></div><div class="clk"><input id="lq" type="number" min="1" max="5" value="2" aria-label="Quarter"><span>QTR (5 = OT)</span><input id="lc" value="7:30" aria-label="Clock"><span>CLOCK</span></div><div class="sd"><b id="lhn">HME</b><input id="lhs" type="number" inputmode="numeric" value="0" aria-label="Home score"></div></div>
+<div class="f"><label>Pregame spread (home)<input id="lsp" type="number" step=".5"></label><label>Pregame total<input id="lt" type="number" step=".5"></label></div>
+<div class="f"><label>Live total<input id="llt" type="number" step=".5"></label><label>Over<input id="llo" type="number" value="-110"></label><label>Under<input id="llu" type="number" value="-110"></label></div>
+<div class="f"><label>Live spread (home)<input id="lls" type="number" step=".5"></label><label>Home price<input id="llsh" type="number" value="-110"></label><label>Away price<input id="llsa" type="number" value="-110"></label></div>
+<div class="f"><label>Away ML<input id="llma" type="number"></label><label>Home ML<input id="llmh" type="number"></label></div>
+<div class="pull"><button type="button" id="lgpull">Pull live prices</button><label><input type="checkbox" id="lgauto"> Auto every 60s</label></div><div class="note" id="lgst"></div>
+<div class="out" id="lgo"></div></div>
+<div class="panel"><h3>Player prop</h3>
+<label class="note" style="display:grid;gap:3px">Prop (prefills the pregame projection)<select id="lp"></select></label>
+<div class="f"><label>Pregame proj.<input id="lpp" type="number" step=".1"></label><label>Current stat<input id="lpc" type="number" value="0"></label><label>Quarter<input id="lpq" type="number" min="1" max="5" value="2"></label><label>Clock<input id="lpk" value="7:30"></label></div>
+<div class="f"><label>Live line<input id="lpl" type="number" step=".5"></label><label>Over<input id="lpo" type="number" value="-115"></label><label>Under<input id="lpu" type="number" value="-115"></label></div>
+<div class="pull"><button type="button" id="lppull">Pull live line</button><label><input type="checkbox" id="lpauto"> Auto every 60s</label></div><div class="note" id="lpst"></div>
+<div class="out" id="lpo2"></div></div>
+<div class="panel" style="grid-column:1/-1"><h3>Steam chaser</h3><p class="note" style="margin:0">One line per book: <code>Book, price A, price B</code>, for the same market and line. Books priced better than the consensus fair line are flagged. That's how stale lines show up after a sharp move.</p>
+<textarea id="sc" rows="5">DraftKings, -144, 122
+FanDuel, -146, 124
+BetMGM, -145, 125
+Novig, -136, 132</textarea><div class="scroll"><table class="bt" id="sco"></table></div></div>
+</div></section>
+
+<style>
+.bsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-radius:16px;overflow:hidden;margin:12px 0}
+.bsum div{background:var(--turf);color:var(--chalk);padding:10px 12px}.bsum span{display:block;font-size:11px;opacity:.75}.bsum b{font:800 24px 'Barlow Condensed','Arial Narrow',sans-serif}
+.bsum .warn{grid-column:1/-1;background:#5a1f0a;font-size:13px;font-weight:600}
+.sl{padding:12px 14px;display:grid;gap:10px}
+.sl.done{opacity:.72}
+.sl-t{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:10px}
+.sl h3{font-size:21px;margin:2px 0}
+.sl-u{display:grid;justify-items:center;gap:2px}.sl-u input{font:800 28px 'Barlow Condensed','Arial Narrow',sans-serif;text-align:center;padding:4px;color:var(--py)}.sl-u span{font-size:12px;color:var(--mute)}
+.res{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.res button{min-height:38px;padding:4px 12px;background:transparent;color:var(--ink);border:1px solid var(--line);font-size:14px}
+.res button.on{background:var(--ink);color:var(--bg)}
+.res label{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--mute)}.res label input{width:96px;padding:6px 8px}
+.res .del{margin-left:auto;color:var(--mute)}
+.clv{font-size:13px}
+.bkset summary{cursor:pointer;font-weight:700;padding:10px 0}
+</style>
+<section class="view" id="v-saved">
+<h2 class="h2">Saved lines</h2>
+<p class="note">Sizing is half-Kelly on the model's probability, shrunk 35% toward the market's fair price, rounded to half units and capped. Your $350 starts at $10 units, 3 units max per bet and no more than 30% of the bankroll open at once. That's aggressive for growth, but one bad Sunday can't wipe you out. Grade each bet and enter the closing price to track CLV.</p>
+<div class="bsum" id="bsum"></div>
+<details class="bkset"><summary>Bankroll settings</summary><div class="inputs"><label>Starting bankroll $<input id="bk0" type="number"></label><label>1 unit $<input id="bku" type="number"></label><label>Max units per bet<input id="bkm" type="number" step=".5"></label><label>Kelly fraction<select id="bkf"><option value=".25">Quarter</option><option value=".5">Half</option><option value="1">Full (risky)</option></select></label><label>Max open exposure %<input id="bkc" type="number"></label></div></details>
+<div class="list" id="slist" style="margin-top:10px"></div>
+</section>
+
+<section class="view" id="v-tools">
+<h2 class="h2">Odds tools</h2>
+<div class="two">
+<div class="panel"><h3>No-vig fair odds</h3><div class="f"><label>Side A<input id="nva" type="number" value="-145"></label><label>Side B<input id="nvb" type="number" value="125"></label></div><div class="out" id="nvo"></div></div>
+<div class="panel"><h3>Arbitrage and hedge</h3><div class="f"><label>Side A<input id="ara" type="number" value="155"></label><label>Side B<input id="arb" type="number" value="-140"></label><label>Total $<input id="ars" type="number" value="100"></label></div><div class="out" id="aro"></div></div>
+<div class="panel"><h3>Middle finder</h3><div class="f"><label>Over line<input id="mol" type="number" step=".5" value="44.5"></label><label>Over price<input id="mop" type="number" value="-110"></label><label>Under line<input id="mul" type="number" step=".5" value="47.5"></label><label>Under price<input id="mup" type="number" value="-110"></label></div><div class="out" id="mo"></div></div>
+<div class="panel"><h3>Kelly</h3><div class="f"><label>Win %<input id="kp" type="number" value="55"></label><label>Price<input id="ko" type="number" value="-110"></label><label>Bankroll $<input id="kb" type="number" value="350"></label><label>Fraction<select id="kf"><option value=".25">Quarter</option><option value=".5" selected>Half</option><option value="1">Full</option></select></label></div><div class="out" id="ko2"></div></div>
+<div class="panel" style="grid-column:1/-1"><h3>Parlay EV</h3><p class="note" style="margin:0">One leg per line: <code>price, win %</code>. Same-game legs are correlated, which this math ignores.</p><textarea id="pl" rows="3">-115, 54
+-110, 55
++120, 48</textarea><div class="out" id="plo"></div></div>
+</div></section>
+
+<style>
+.chat{display:grid;gap:10px;margin-top:12px}
+.msg{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px 14px;white-space:pre-wrap}
+.msg.me{background:var(--turf);color:var(--chalk);justify-self:end;max-width:90%}
+.ask{display:flex;gap:8px;margin-top:12px}
+.sugg{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}.sugg button{min-height:38px;padding:6px 12px;background:var(--card);color:var(--ink);border:1px solid var(--line);font-size:14px;font-weight:500}
+</style>
+<section class="view" id="v-ask">
+<h2 class="h2">Ask Edge</h2>
+<p class="note">An AI analyst that reads every line, projection, unit size and your saved slip on this page. It doesn't know injury news beyond what's loaded.</p>
+<div class="sugg" id="sugg"><button>Build my best 3-bet card for Sunday</button><button>Which overs have the strongest stat support?</button><button>What should I avoid this week?</button><button>Review my saved slip</button></div>
+<div class="chat" id="chat"></div>
+<form class="ask" id="askf"><input id="askq" placeholder="Ask about any game, player or edge"><button type="submit">Ask</button></form>
+<p class="note" id="askna" hidden>The analyst runs in the Claude-hosted copy of Edge. On your GitHub site, use the Claude link to ask.</p>
+</section>
+
+<section class="view" id="v-data">
+<h2 class="h2">Data</h2>
+<div class="two">
+<div class="panel"><h3>Live odds key</h3><p class="note" style="margin:0">Saved only in this browser and sent only to The Odds API. Pulls cover FanDuel, DraftKings, BetMGM, bet365, Fanatics, ESPN BET and Novig.</p>
+<input id="akey" type="password" placeholder="Odds API key" autocomplete="off">
+<div class="row2"><button type="button" id="rlines">Refresh lines (~3 credits)</button><button type="button" class="ghost" id="rall">Lines + all props (~3 + 4/game)</button></div><div class="note" id="rst2"></div></div>
+<div class="panel"><h3>What's loaded</h3><div id="srcs" class="note"></div></div>
+<div class="panel"><h3>Paste odds JSON</h3><textarea id="imp" rows="4" placeholder="Paste an Odds API response"></textarea><div class="row2"><button id="impb" type="button">Import</button><button class="ghost" id="rst" type="button">Clear my inputs</button></div><div class="note" id="impo"></div></div>
+<div class="panel"><h3>How the model works</h3><div class="note" style="font-size:14px">
+<p><b>Props.</b> The market estimate is the consensus line, shifted by the lean in the no-vig price. The stat estimate is the season average blended 55/45 with the last 5 games, then adjusted for the team's implied points, the game script and the opponent's defense vs. the position. The stat estimate gets up to 45% weight, scaled by sample size. A normal curve fit to each market gives the probability of clearing the line, nudged by the last-10 hit rate. EV is priced at the best price across your books.</p>
+<p><b>Games.</b> Fair win probability = 40% no-vig moneyline + 35% Kalshi + 25% spread-implied (NFL margin SD 13.5). The expected margin blends that with the market spread. Totals use an SD of 10.5.</p>
+<p><b>Live.</b> The pregame rate is blended with the in-game pace, and variance shrinks as the clock runs out.</p></div></div>
+</div></section>
+</div>
+</main>
+
+<nav class="bar" aria-label="Main">
+<a href="#board" data-nav><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Board</a>
+<a href="#props" data-nav><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>Props</a>
+<a href="#games" data-nav><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="12" rx="10" ry="6" transform="rotate(-35 12 12)"/><path d="M9 15l6-6M10 11l1 1M12 9l1 1M14 13l-1-1"/></svg>Games</a>
+<a href="#live" data-nav><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M5 5a10 10 0 000 14M19 5a10 10 0 010 14"/></svg>Live</a>
+<a href="#saved" data-nav><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v6a2 2 0 000 4v6H4v-6a2 2 0 000-4z"/></svg>Saved<span id="nsv"></span></a>
+</nav>
+<script>
+/*APP*/
+</script>
+</body></html>
