@@ -1,0 +1,31 @@
+name: Backtest model
+
+on:
+  workflow_dispatch: {}
+  push:
+    paths: [".github/run-backtest", "scripts/backtest.py"]
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-data
+  cancel-in-progress: false
+
+jobs:
+  backtest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/backtest.py
+      - name: Commit
+        run: |
+          git config user.name "edge-bot"
+          git config user.email "edge-bot@users.noreply.github.com"
+          git add data/backtest.json
+          git diff --cached --quiet || git commit -m "backtest: $(date -u +%Y-%m-%dT%H:%MZ)"
+          git pull --rebase
+          git push
