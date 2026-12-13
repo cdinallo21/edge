@@ -99,7 +99,7 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 <section class="view" id="v-board">
 <div class="hero"><div class="wrap">
 <h1 id="bh">Loading the board…</h1><div class="bs" id="bsub"></div><div class="st" id="stamp"></div>
-<div class="field" aria-label="Top plays charted by edge, 0 to 8 percent and up"><div class="yd"><span>0%</span><span>2%</span><span>4%</span><span>6%</span><span>8%+</span></div><div id="field"></div><div class="ez">EDGE ZONE</div></div>
+<div class="field" aria-label="Top plays charted by edge, 0 to 16 percent and up"><div class="yd"><span>0%</span><span>4%</span><span>8%</span><span>12%</span><span>16%+</span></div><div id="field"></div><div class="ez">EDGE ZONE</div></div>
 <div class="legend">Each pylon is one of the six best plays. The farther downfield, the bigger the edge over the price.</div>
 </div></div>
 <div class="wrap">
@@ -565,12 +565,12 @@ function ticket(p,i){const z=size(p),on=SAVED.some(s=>s.id===p.id),t=tierOf(p);
  <div class="tk-r"><div class="tk-e">${pc(p.e)}</div>${TL[t]?`<span class="tg">${TL[t]}</span>`:''}<div class="tk-u">${z.u?z.u+'u · $'+z.usd:'pass'}</div><button class="sv ${on?'on':''}" data-save="${esc(p.id)}" aria-pressed="${on}">${on?'★ Saved':'☆ Save'}</button></div></article>`}
 let BF='all';
 function renderBoard(){
- const all=allPlays(),min=+$('#minev').value/100,good=all.filter(p=>!p.flag&&p.e>0);
+ const all=allPlays(),min=+$('#minev').value/100,good=all.filter(p=>!p.flag&&p.e>=.015);
  const top=all.filter(p=>!p.flag).slice(0,6);
- $('#bh').textContent=good.length+' plays beat the price this week';
+ $('#bh').textContent=good.length+' plays clear an edge tier this week';
  $('#bsub').textContent=top[0]?'Best: '+top[0].label+(top[0].kind==='prop'?' '+top[0].mkt:'')+' at '+fa(top[0].price)+' ('+pc(top[0].e)+' EV)':'';
  $('#stamp').textContent=STAMP+(INJT?' · injuries '+INJT:'');
- $('#field').innerHTML=top.map(p=>{const x=cl(p.e/.08,0,1)*88+4;return `<div class="lane"><div class="ln">${esc(p.label)}<span>${esc(p.kind==='prop'?p.mkt:p.meta.split(' · ')[0])}</span></div><div class="pyl" style="left:${x.toFixed(1)}%"><i></i><b>${pc(p.e)}</b></div></div>`}).join('');
+ $('#field').innerHTML=top.map(p=>{const x=cl(p.e/.16,0,1)*88+4;return `<div class="lane"><div class="ln">${esc(p.label)}<span>${esc(p.kind==='prop'?p.mkt:p.meta.split(' · ')[0])}</span></div><div class="pyl" style="left:${x.toFixed(1)}%"><i></i><b>${pc(p.e)}</b></div></div>`}).join('');
  const f=all.filter(p=>(BF==='all'||(BF==='prop'?p.kind==='prop':p.t===BF))&&p.e>=min);
  $('#blist').innerHTML=f.length?f.slice(0,120).map(ticket).join(''):'<p class="note">Nothing clears that filter.</p>';
  $('#bcount').textContent=f.length+' shown';

@@ -167,12 +167,12 @@ function ticket(p,i){const z=size(p),on=SAVED.some(s=>s.id===p.id),t=tierOf(p);
  <div class="tk-r"><div class="tk-e">${pc(p.e)}</div>${TL[t]?`<span class="tg">${TL[t]}</span>`:''}<div class="tk-u">${z.u?z.u+'u · $'+z.usd:'pass'}</div><button class="sv ${on?'on':''}" data-save="${esc(p.id)}" aria-pressed="${on}">${on?'★ Saved':'☆ Save'}</button></div></article>`}
 let BF='all';
 function renderBoard(){
- const all=allPlays(),min=+$('#minev').value/100,good=all.filter(p=>!p.flag&&p.e>0);
+ const all=allPlays(),min=+$('#minev').value/100,good=all.filter(p=>!p.flag&&p.e>=.015);
  const top=all.filter(p=>!p.flag).slice(0,6);
- $('#bh').textContent=good.length+' plays beat the price this week';
+ $('#bh').textContent=good.length+' plays clear an edge tier this week';
  $('#bsub').textContent=top[0]?'Best: '+top[0].label+(top[0].kind==='prop'?' '+top[0].mkt:'')+' at '+fa(top[0].price)+' ('+pc(top[0].e)+' EV)':'';
  $('#stamp').textContent=STAMP+(INJT?' · injuries '+INJT:'');
- $('#field').innerHTML=top.map(p=>{const x=cl(p.e/.08,0,1)*88+4;return `<div class="lane"><div class="ln">${esc(p.label)}<span>${esc(p.kind==='prop'?p.mkt:p.meta.split(' · ')[0])}</span></div><div class="pyl" style="left:${x.toFixed(1)}%"><i></i><b>${pc(p.e)}</b></div></div>`}).join('');
+ $('#field').innerHTML=top.map(p=>{const x=cl(p.e/.16,0,1)*88+4;return `<div class="lane"><div class="ln">${esc(p.label)}<span>${esc(p.kind==='prop'?p.mkt:p.meta.split(' · ')[0])}</span></div><div class="pyl" style="left:${x.toFixed(1)}%"><i></i><b>${pc(p.e)}</b></div></div>`}).join('');
  const f=all.filter(p=>(BF==='all'||(BF==='prop'?p.kind==='prop':p.t===BF))&&p.e>=min);
  $('#blist').innerHTML=f.length?f.slice(0,120).map(ticket).join(''):'<p class="note">Nothing clears that filter.</p>';
  $('#bcount').textContent=f.length+' shown';
