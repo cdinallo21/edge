@@ -50,7 +50,7 @@ const isOut=s=>/^(out|injured reserve|ir\b|doubtful|suspended|pup|reserve)/i.tes
 const isQ=s=>/questionable|dnp/i.test(String(s||''));
 const injOf=n=>INJ[nm(n)]||null;
 function injFromStats(){if(!STATS||!STATS.players)return;for(const k in STATS.players){const P=STATS.players[k];if(P.inj&&!INJ[k])INJ[k]={n:P.n,s:P.inj,pos:P.pos,team:P.team,src:'nflverse'}}}
-let U=ld('edge-in',{p:{},g:{}}),SAVED=ld('edge-saved',[]),BK=ld('edge-bank',{start:350,unit:10,maxU:3,kf:.5,cap:30,card:20});
+let U=ld('edge-in',{p:{},g:{}}),SAVED=ld('edge-saved',[]),BK=ld('edge-bank',{start:350,unit:10,maxU:3,kf:.5,cap:30,card:12});
 const saveU=()=>sv('edge-in',U),saveS=()=>sv('edge-saved',SAVED),saveB=()=>sv('edge-bank',BK);
 
 /* ---------- models ---------- */
@@ -158,17 +158,34 @@ const sz=(p,sc)=>{const z=size(p);if(!z.u||sc==null)return z;let u=Math.max(.5,M
 function allPlays(){PM={};const out=[];
  PROPS.forEach(x=>{const r=propModel(x);if(r.out)return;const g=r.g;out.push({id:'p:'+x.id+':'+r.side,kind:'prop',t:'Prop',x,r,label:r.D==='y'?x.n+(r.side==='Over'?' to score':' no TD'):x.n+' '+r.side+' '+x.l,mkt:ML[x.m],meta:g?g.a+' @ '+g.h+' · '+g.k:'',price:r.price,book:r.book,p:r.p,pm:r.pm,e:r.e,flag:r.flag,why:r.why,q:r.IA.q,rank:r.flag?r.e*.25:r.e})});
  GAMES.forEach(g=>gameEdges(g).out.forEach(o=>out.push({id:o.id,kind:'game',t:o.t,label:o.side,mkt:o.t==='ML'?'Moneyline':o.t,meta:g.a+' @ '+g.h+' · '+g.k,price:o.price,book:o.book,p:o.p,pm:o.pm,e:o.e,flag:o.price>400,why:o.price>400?'Longshot: small edges on big underdogs are mostly noise':'',rank:o.price>400?o.e*.25:o.e})));
- out.sort((a,b)=>b.rank-a.rank);out.forEach(p=>PM[p.id]=p);return out}
+ out.forEach(conf);out.sort((a,b)=>b.score-a.score);out.forEach(p=>PM[p.id]=p);return out}
+/* MySpariEdge-style confidence tiers: Elite / Strong / Good / Moderate / Pass.
+   A play needs EV, win probability, agreement between independent estimates, and an edge that is more than price shopping. */
+function conf(p){
+ let agree=1,src='model';
+ if(p.kind==='prop'){const r=p.r,x=p.x,dir=p.label.includes(' Under ')||p.label.endsWith(' no TD')?-1:1;const est=[[r.mk,'market'],[r.st,'form'],[r.us,'volume']].filter(e=>e[0]!=null);
+  const ag=est.filter(e=>e[1]==='market'?Math.sign(r.pn-.5)===dir:Math.sign(e[0]-x.l)===dir).length;agree=est.length?ag/est.length:0;p.agree=ag+'/'+est.length;
+  if(Math.abs(p.p-p.pm)<.012)src='price'}
+ else{src=Math.abs(p.p-p.pm)<.012?'price':'model';agree=.67;p.agree=''}
+ p.src=src;
+ const e=p.e,pr=p.p;let t='pass';
+ const nSig=p.kind==='prop'?+(p.agree||'0/0').split('/')[1]:0,lowVol=p.kind==='prop'&&((p.x.m==='recs'&&p.x.l<=1.5)||(DIST(p.x.m)==='n'&&p.x.l<15)||p.x.m==='atd');
+ if(!p.flag&&!lowVol&&e>=.08&&pr>=.58&&agree>=.99&&nSig>=3&&src==='model'&&p.kind==='prop')t='elite';
+ else if(!p.flag&&!lowVol&&e>=.05&&pr>=.55&&agree>=.66&&(p.kind!=='prop'||nSig>=2))t='strong';
+ else if(!p.flag&&e>=.03)t='good';
+ else if(e>=.01)t='mod';
+ p.tier=t;const tw={elite:4,strong:3,good:2,mod:1,pass:0}[t];
+ p.score=tw*10+Math.min(e,.15)*100*(.6+.4*agree)*(src==='price'?.7:1)}
 const pnl=s=>s.res==='W'?s.u*BK.unit*(dec(s.price)-1):s.res==='L'?-s.u*BK.unit:0;
 const bankNow=()=>BK.start+SAVED.reduce((t,s)=>t+pnl(s),0);
-function size(pl){const bank=bankNow(),pS=.65*pl.p+.35*(pl.pm??pl.p),b=dec(pl.price)-1,k=(b*pS-(1-pS))/b;if(k<=0||pl.e<.01)return{u:0,usd:0};let st=k*BK.kf*bank;if(pl.flag)st*=.5;if(pl.q)st*=.75;let u=Math.round(st/BK.unit*2)/2;u=cl(u,.5,BK.maxU);return{u,usd:+(u*BK.unit).toFixed(2)}}
+function size(pl){const bank=bankNow(),pS=.65*pl.p+.35*(pl.pm??pl.p),b=dec(pl.price)-1,k=(b*pS-(1-pS))/b;if(k<=0||pl.e<.01||pl.tier==='pass')return{u:0,usd:0};let st=k*BK.kf*bank;const capU={elite:BK.maxU,strong:Math.min(2,BK.maxU),good:1,mod:.5}[pl.tier||'good']??1;if(pl.flag)st*=.5;if(pl.q)st*=.75;let u=Math.round(st/BK.unit*2)/2;u=cl(u,.5,Math.max(.5,capU));return{u,usd:+(u*BK.unit).toFixed(2)}}
 function toggleSave(id){const i=SAVED.findIndex(s=>s.id===id);if(i>=0)SAVED.splice(i,1);else{const p=PM[id];if(!p)return;const z=sz(p,SCALE);SAVED.unshift({id,label:p.label,mkt:p.mkt,meta:p.meta,price:p.price,book:p.book,p:p.p,pm:p.pm,e:p.e,flag:p.flag,u:z.u||.5,at:Date.now(),res:'',close:''})}saveS();renderAll()}
 
 /* ---------- views ---------- */
-const tierOf=p=>p.flag?'chk':p.e>=.08?'a':p.e>=.04?'b':p.e>=.015?'c':'x';
-const TL={a:'A',b:'B',c:'C',chk:'Check',x:''};
+const tierOf=p=>p.flag?'chk':p.tier||'pass';
+const TL={elite:'Elite',strong:'Strong',good:'Good',mod:'Moderate',pass:'Pass',chk:'Check'};
 function ticket(p,i,sc){const z=sz(p,sc==null?1:sc),on=SAVED.some(s=>s.id===p.id),t=tierOf(p);
- return `<article class="tk t-${t}"><div class="tk-m"><div class="tk-k">${i!=null?`<span class="rk">${i+1}</span>`:''}<span>${esc(p.mkt)}</span><span>${esc(p.meta)}</span></div><h3>${esc(p.label)}</h3><div class="tk-s">${esc(fa(p.price))} <b>${esc(p.book)}</b> · model ${(p.p*100).toFixed(1)}% · fair ${fa(am(p.p))}</div>${p.flag?`<div class="tk-w">${esc(p.why)}. Verify news before betting.</div>`:''}</div>
+ return `<article class="tk t-${t}"><div class="tk-m"><div class="tk-k">${i!=null?`<span class="rk">${i+1}</span>`:''}<span>${esc(p.mkt)}</span><span>${esc(p.meta)}</span></div><h3>${esc(p.label)}</h3><div class="tk-s">${esc(fa(p.price))} <b>${esc(p.book)}</b> · win ${(p.p*100).toFixed(1)}% · fair ${fa(am(p.p))}${p.agree?' · signals '+p.agree:''}${p.src==='price'?' · price edge':''}</div>${p.flag?`<div class="tk-w">${esc(p.why)}. Verify news before betting.</div>`:''}</div>
  <div class="tk-r"><div class="tk-e">${pc(p.e)}</div>${TL[t]?`<span class="tg">${TL[t]}</span>`:''}<div class="tk-u">${z.u?z.u+'u · $'+z.usd:'pass'}</div><button class="sv ${on?'on':''}" data-save="${esc(p.id)}" aria-pressed="${on}">${on?'★ Saved':'☆ Save'}</button></div></article>`}
 let BF='all',MODE='card';
 const thisWeek=()=>{const d=new Date();d.setHours(6,0,0,0);d.setDate(d.getDate()+((3-d.getDay()+7)%7||7));const wed=d.getTime();return g=>!(g&&g.o>1e9&&g.o>=wed)};
@@ -186,23 +203,21 @@ function renderMode(all,f){const tw=thisWeek(),el=$('#blist');let h='';
   h=Object.entries(W).sort((a,b)=>WO[a[0]]-WO[b[0]]).map(([k,ps])=>`<div class="sec"><h2>${esc(k)} · best ${Math.min(3,ps.length)}</h2><span>Top plays for this kickoff window.</span></div>`+ps.slice(0,3).map((p,i)=>ticket(p,i,1)).join('')).join('')||'<p class="note">No edges this week yet.</p>'}
  el.innerHTML=h}
 function renderBoard(){
- const all=allPlays(),min=+$('#minev').value/100,good=all.filter(p=>!p.flag&&p.e>=.015);
- const top=all.filter(p=>!p.flag).slice(0,6);
- $('#bh').textContent=good.length+' plays clear an edge tier this week';
- $('#bsub').textContent=top[0]?'Best: '+top[0].label+(top[0].kind==='prop'?' '+top[0].mkt:'')+' at '+fa(top[0].price)+' ('+pc(top[0].e)+' EV)':'';
+ const all=allPlays(),min=+$('#minev').value/100;
  $('#stamp').textContent=STAMP+(INJT?' · injuries '+INJT:'');
- $('#field').innerHTML=top.map(p=>{const x=cl(p.e/.16,0,1)*88+4;return `<div class="lane"><div class="ln">${esc(p.label)}<span>${esc(p.kind==='prop'?p.mkt:p.meta.split(' · ')[0])}</span></div><div class="pyl" style="left:${x.toFixed(1)}%"><i></i><b>${pc(p.e)}</b></div></div>`}).join('');
  const f=all.filter(p=>(BF==='all'||(BF==='prop'?p.kind==='prop':p.t===BF))&&p.e>=min);
  if(MODE!=='card'){renderMode(all,f);return}
  const wed=(()=>{const d=new Date();d.setHours(6,0,0,0);d.setDate(d.getDate()+((3-d.getDay()+7)%7||7));return d.getTime()})();
  const tw=p=>{const g=p.kind==='prop'?(p.r&&p.r.g):GAMES.find(x=>p.id.startsWith('g:'+x.id+':'));const o=g?g.o:0;return !(o>1e9&&o>=wed)};
  const now=f.filter(tw),later=f.filter(p=>!tw(p)),clean=now.filter(p=>!p.flag);
  const gk=p=>p.meta.split(' · ')[0],pk=p=>p.kind==='prop'?p.x.n:p.id;const C=[],cg={},cm={},cp={};
- for(const p of clean){if(C.length>=(BK.card||20))break;if(p.e<.005||(p.e<.015&&C.length>=12))continue;const g=gk(p),m=p.mkt;if((cg[g]||0)>=3||(cm[m]||0)>=8||cp[pk(p)])continue;C.push(p);cg[g]=(cg[g]||0)+1;cm[m]=(cm[m]||0)+1;cp[pk(p)]=1}
- const cid=new Set(C.map(p=>p.id)),rest=now.filter(p=>!cid.has(p.id));
+ for(const p of clean){if(C.length>=(BK.card||12))break;if(p.tier!=='elite'&&p.tier!=='strong')continue;const g=gk(p),m=p.mkt;if((cg[g]||0)>=2||(cm[m]||0)>=4||cp[pk(p)])continue;C.push(p);cg[g]=(cg[g]||0)+1;cm[m]=(cm[m]||0)+1;cp[pk(p)]=1}
+  const cid=new Set(C.map(p=>p.id)),rest=now.filter(p=>!cid.has(p.id));
  const raw=C.reduce((t,p)=>t+size(p).usd,0),cap=bankNow()*BK.cap/100,sc=raw>cap?cap/raw:1;SCALE=sc;
  const stake=C.reduce((t,p)=>t+sz(p,sc).usd,0);
- $('#blist').innerHTML=(C.length?`<div class="sec"><h2>Your card · ${C.length} bets</h2><span>$${stake.toFixed(0)} across the card (${(stake/bankNow()*100).toFixed(0)}% of bankroll)${sc<1?' · stakes scaled toward your '+BK.cap+'% cap (half-unit minimum)':''} · max 3 per game, 8 per market</span></div>`+C.map((p,i)=>ticket(p,i,sc)).join(''):'')+(rest.length?`<div class="sec"><h2>Leans and checks · ${rest.length}</h2><span>Smaller edges and flagged plays. Read the note before betting.</span></div>`+rest.slice(0,80).map((p,i)=>ticket(p,C.length+i,0)).join(''):'')+(later.length?`<div class="sec"><h2>Next week, early lines · ${later.filter(p=>p.e>=.015&&!p.flag).length} edges</h2><span>Lines open early and move. Revisit after Thursday's update.</span></div>`+later.filter(p=>p.e>0).slice(0,30).map((p,i)=>ticket(p,i,0)).join(''):'')||'<p class="note">Nothing clears that filter.</p>';
+ const good=rest.filter(p=>p.tier==='good'&&!p.flag);
+ $('#blist').innerHTML=(C.length?`<div class="sec"><h2>Best bets · ${C.length}</h2><span>Elite and Strong only, ranked by confidence. $${stake.toFixed(0)} suggested (${(stake/bankNow()*100).toFixed(0)}% of bankroll)${sc<1?', scaled to your '+BK.cap+'% cap':''}.</span></div>`+C.map((p,i)=>ticket(p,i,sc)).join(''):'<div class="sec"><h2>No Elite or Strong plays right now</h2><span>Nothing clears the bar. Passing is a position.</span></div>')+(good.length?`<details class="more"><summary>Good plays · ${good.length} <span>smaller edges, 1 unit max</span></summary><div class="list cols">${good.slice(0,40).map((p,i)=>ticket(p,i,0)).join('')}</div></details>`:'')+(later.length?`<details class="more"><summary>Next week, early lines · ${later.filter(p=>p.tier==='elite'||p.tier==='strong').length} best bets</summary><div class="list cols">${later.filter(p=>p.tier==='elite'||p.tier==='strong').slice(0,15).map((p,i)=>ticket(p,i,0)).join('')}</div></details>`:'');
+ renderHero(C,now);
  $('#bcount').textContent=f.length+' shown';
 }
 function renderProps(){
@@ -240,6 +255,10 @@ function renderSaved(){
  <div class="res">${['W','L','P'].map(r=>`<button data-r="${r}" class="${s.res===r?'on':''}">${{W:'Won',L:'Lost',P:'Push'}[r]}</button>`).join('')}<label>Closing price<input data-f="close" type="number" value="${esc(s.close)}" placeholder="e.g. -125"></label>${clv!=null?`<span class="clv ${clv>0?'up':'dn'}">CLV ${pc(clv)}</span>`:''}${s.res?`<span class="clv ${pnl(s)>=0?'up':'dn'}">${pnl(s)>=0?'+':'−'}$${Math.abs(pnl(s)).toFixed(2)}</span>`:''}<button data-x="1" class="del" aria-label="Remove">Remove</button></div></article>`}).join(''):'<div class="empty"><b>Your slip is empty.</b><span>Tap ☆ Save on any ticket and it lands here with a unit size.</span></div>';
  ['bk0','bku','bkm','bkf','bkc','bkn'].forEach((id,j)=>{const k=['start','unit','maxU','kf','cap','card'][j];if(document.activeElement!==$('#'+id))$('#'+id).value=BK[k]})}
 
+function renderHero(C,now){const T={elite:0,strong:0,good:0};now.forEach(p=>{if(!p.flag&&T[p.tier]!=null)T[p.tier]++});
+ $('#bh').textContent=C.length?C.length+' best bets this week':'No best bets yet this week';
+ $('#kpi').innerHTML=[['Elite',T.elite],['Strong',T.strong],['Good',T.good],['Avg edge',C.length?pc(C.reduce((t,p)=>t+p.e,0)/C.length):'—'],['Bankroll','$'+bankNow().toFixed(0)]].map(k=>`<div><span>${k[0]}</span><b>${k[1]}</b></div>`).join('');
+ $('#ttab').innerHTML=`<tr><th>#</th><th>Player &amp; prop</th><th>Best book</th><th>Fair</th><th>Edge</th><th>Units</th></tr>`+C.slice(0,8).map((p,i)=>{const z=sz(p,SCALE);return `<tr><td class="n">${i+1}</td><td><b>${esc(p.label)}</b> <span class="tg t-${p.tier}">${TL[p.tier]}</span><div class="sub">${esc(p.mkt)} · ${esc(p.meta)}</div></td><td>${esc(fa(p.price))}<div class="sub">${esc(p.book)}</div></td><td>${fa(am(p.p))}</td><td class="edge">${pc(p.e)}</td><td>${z.u||'—'}u</td></tr>`}).join('')||'<tr><td colspan="6" class="sub">No best bets yet.</td></tr>'}
 /* ---------- live ---------- */
 const rem=(q,c)=>{const m=String(c).split(':');const left=(+m[0]||0)+(+m[1]||0)/60;q=cl(+q||1,1,5);if(q===5)return{el:60,r:Math.max(left,0)/60};const el=(q-1)*15+(15-cl(left,0,15));return{el,r:Math.max(60-el,0)/60}};
 const outs=(cells,call,go)=>cells.map(c=>`<div><span>${c[0]}</span><b>${c[1]}</b></div>`).join('')+(call?`<div class="call ${go?'go':''}">${call}</div>`:'');

@@ -1,20 +1,20 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0c3a23">
+<meta name="theme-color" content="#08090e">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <title>Edge</title>
-<meta name="claude:search" content="Edge is an NFL betting edge finder. It ranks player props, spreads, totals and moneylines by expected value across major sportsbooks, sizes bets in units for a saved slip, and has a live in-game calculator and an AI analyst. The look is a night football field: turf green, chalk lines and pylon orange, with bet slips shaped like tickets.">
-<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Edge is an NFL betting edge finder. It ranks player props, spreads, totals and moneylines into Elite, Strong and Good confidence tiers across major sportsbooks, sizes bets in units for a saved slip, and has a live in-game terminal and an AI analyst. The look is a dark trading terminal with mint, blue and amber tier colors, dense edge tables and ticket-style bet cards.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#f3f1e8,#07150e);--ink:light-dark(#0b2416,#eef3e9);--card:light-dark(#fffdf6,#0f2619);--mute:light-dark(#5b6d60,#93a99a);--line:light-dark(#dcd8c8,#1f3d2b);--turf:#0c3a23;--turf2:#11492c;--chalk:#f4f2ea;--py:#ff5a1f;--pybg:light-dark(#ffe6db,#3b1a0d);--dn:light-dark(#8a958c,#6f8576)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root{color-scheme:dark;--bg:#08090e;--ink:#e8ebf2;--card:#0f121a;--mute:#8a92a8;--line:#1c2130;--turf:#0b0e15;--turf2:#161b28;--chalk:#e8ebf2;--py:#2fe0a0;--pybg:#0f2c22;--dn:#5d6579;--elite:#2fe0a0;--strong:#4cc3ff;--good:#f5b544;--mod:#7d859b}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
-h1,h2,h3{font-family:'Barlow Condensed',system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
+h1,h2,h3{font-family:Inter,system-ui,sans-serif,system-ui,sans-serif;font-weight:700;line-height:1.05;margin:0}
 button,input,select,textarea{font:inherit;color:inherit}
 input,select,textarea{font-size:16px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:9px 10px;width:100%}
-button{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;min-height:44px;background:var(--py);color:#fff;font-weight:700}
+button{cursor:pointer;border:0;border-radius:10px;padding:10px 16px;min-height:44px;background:var(--py);color:#04140d;font-weight:700}
 button.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
 :focus-visible{outline:3px solid var(--py);outline-offset:2px}
 pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}a{color:inherit}
@@ -25,41 +25,36 @@ pre,.scroll{overflow-x:auto}code{overflow-wrap:anywhere}a{color:inherit}
 </style></head><body>
 
 <style>
-.top{background:var(--turf);color:var(--chalk);padding:calc(10px + env(safe-area-inset-top)) 0 0}
+.top{background:var(--turf);color:var(--chalk);padding:calc(10px + env(safe-area-inset-top)) 0 10px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:8}
 .tb{display:flex;align-items:center;gap:12px}
 @media(max-width:420px){.wk{display:none}}
-.logo{font:800 30px/1 'Barlow Condensed',sans-serif;display:flex;align-items:center;gap:8px}
-.logo i{width:10px;height:26px;background:var(--py);border-radius:2px;transform:skewX(-14deg)}
-.wk{font-size:13px;opacity:.8}
-.tl{margin-left:auto;display:flex;gap:4px}
-.tl a{color:var(--chalk);text-decoration:none;font-size:14px;font-weight:600;padding:8px 10px;border-radius:8px;opacity:.8}
-.tl a.on{opacity:1;background:var(--turf2)}
-.hero{position:relative;padding:18px 0 22px;background:linear-gradient(var(--turf),var(--turf2))}
-.hero h1{font-size:clamp(34px,7vw,56px);color:var(--chalk);max-width:16ch}
-.hero .bs{color:#ffb08f;font-weight:600;margin-top:6px}
-.hero .st{color:var(--chalk);opacity:.65;font-size:13px;margin-top:4px}
-.field{margin-top:16px;border-radius:14px;overflow:hidden;position:relative;background:
- linear-gradient(90deg,transparent 92%,rgba(255,90,31,.28) 92%),
- repeating-linear-gradient(90deg,transparent 0 calc(8.8% - 1px),rgba(244,242,234,.32) calc(8.8% - 1px) 8.8%),
- repeating-linear-gradient(180deg,#155a35 0 44px,#13522f 44px 88px);border:2px solid rgba(244,242,234,.5)}
-.yd{display:flex;justify-content:space-between;padding:6px 6% 0 5%;font:700 12px 'Barlow Condensed','Arial Narrow',sans-serif;color:rgba(244,242,234,.55)}
-.lane{position:relative;height:52px;border-top:1px solid rgba(244,242,234,.12)}
-.ln{position:absolute;left:10px;right:12%;top:4px;color:var(--chalk);font-weight:700;font-size:13px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px #0008}
-.ln span{font-weight:500;font-size:11px;opacity:.75;margin-left:6px}
-.pyl{position:absolute;top:24px;transform:translateX(-50%);display:flex;align-items:center;gap:4px}
-.pyl i{width:10px;height:20px;background:var(--py);border-radius:3px;box-shadow:0 0 0 2px #0004}
-.pyl b{font:800 16px 'Barlow Condensed','Arial Narrow',sans-serif;color:#fff;background:#0009;padding:0 5px;border-radius:4px}
-.ez{position:absolute;right:1.5%;top:50%;transform:translateY(-50%) rotate(-90deg);font:800 14px 'Barlow Condensed','Arial Narrow',sans-serif;color:rgba(255,255,255,.55);white-space:nowrap}
-.legend{color:var(--chalk);opacity:.65;font-size:12px;margin-top:6px}
-nav.bar{position:fixed;left:0;right:0;bottom:0;z-index:9;background:var(--turf);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 6px calc(4px + env(safe-area-inset-bottom));box-shadow:0 -6px 20px #0003}
-nav.bar a{color:var(--chalk);text-decoration:none;display:grid;justify-items:center;gap:1px;padding:6px 0;font-size:12px;font-weight:600;opacity:.7;border-radius:10px;position:relative}
+.logo{font:800 22px/1 Inter,system-ui,sans-serif;display:flex;align-items:center;gap:8px;letter-spacing:-.02em}
+.logo i{width:22px;height:22px;border-radius:6px;background:conic-gradient(from 200deg,var(--py),var(--strong),var(--py));box-shadow:0 0 14px #2fe0a055}
+.wk{font-size:12px;color:var(--mute);border:1px solid var(--line);padding:3px 8px;border-radius:99px}
+.tl{margin-left:auto;display:flex;gap:2px}
+.tl a{color:var(--mute);text-decoration:none;font-size:14px;font-weight:600;padding:8px 10px;border-radius:8px}
+.tl a.on,.tl a:hover{color:var(--ink);background:var(--turf2)}
+.hero{padding:20px 0 6px}
+.hero h1{font-size:clamp(28px,5.5vw,44px);color:var(--ink)}
+.hero .st{color:var(--mute);font-size:12px;margin-top:6px}
+.kpi{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden;margin-top:14px}
+.kpi div{background:var(--card);padding:10px 12px}.kpi span{display:block;font-size:11px;color:var(--mute)}.kpi b{font:800 22px Inter,sans-serif}
+.kpi div:nth-child(1) b{color:var(--elite)}.kpi div:nth-child(2) b{color:var(--strong)}.kpi div:nth-child(3) b{color:var(--good)}
+@media(max-width:560px){.kpi{grid-template-columns:repeat(3,minmax(0,1fr))}.kpi div:nth-child(n+4){display:none}}
+.tt{width:100%;border-collapse:collapse;margin-top:14px;background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:14px}
+.tt th{font-size:11px;color:var(--mute);font-weight:600;text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);background:var(--turf)}
+.tt td{padding:10px;border-bottom:1px solid var(--line);vertical-align:top}.tt tr:last-child td{border-bottom:0}
+.tt .sub{font-size:12px;color:var(--mute);margin-top:2px}.tt .edge{color:var(--py);font-weight:800}.tt .n{color:var(--mute)}
+@media(max-width:600px){.tt th:nth-child(4),.tt td:nth-child(4){display:none}}
+nav.bar{position:fixed;left:0;right:0;bottom:0;z-index:9;background:#0b0e15ee;backdrop-filter:blur(10px);border-top:1px solid var(--line);display:grid;grid-template-columns:repeat(5,minmax(0,1fr));padding:4px 6px calc(4px + env(safe-area-inset-bottom))}
+nav.bar a{color:var(--mute);text-decoration:none;display:grid;justify-items:center;gap:1px;padding:6px 0;font-size:11px;font-weight:600;border-radius:10px;position:relative}
 nav.bar a svg{width:22px;height:22px}
-nav.bar a.on{opacity:1;background:var(--turf2)}nav.bar a.on svg{color:var(--py)}
-#nsv{position:absolute;top:2px;right:calc(50% - 22px);background:var(--py);color:#fff;font-size:11px;border-radius:99px;padding:0 6px;font-weight:800}
+nav.bar a.on{color:var(--ink);background:var(--turf2)}nav.bar a.on svg{color:var(--py)}
+#nsv{position:absolute;top:2px;right:calc(50% - 22px);background:var(--py);color:#04140d;font-size:11px;border-radius:99px;padding:0 6px;font-weight:800}
 #nsv:empty{display:none}
-@media(min-width:900px){nav.bar{left:50%;right:auto;transform:translateX(-50%);width:560px;bottom:12px;border-radius:16px}}
+@media(min-width:900px){nav.bar{left:50%;right:auto;transform:translateX(-50%);width:560px;bottom:12px;border-radius:16px;border:1px solid var(--line)}}
 </style>
-<header class="top"><div class="wrap tb"><div class="logo"><i></i>Edge</div><div class="wk" id="wk">NFL · 7 books</div>
+<header class="top"><div class="wrap tb"><div class="logo"><i></i>Edge</div><div class="wk" id="wk">NFL · live model</div>
 <div class="tl"><a href="#tools" data-nav>Tools</a><a href="#ask" data-nav>Ask</a><a href="#data" data-nav>Data</a></div></div></header>
 
 <style>
@@ -75,23 +70,24 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 .tk,.pr,.sl{background:var(--card);border:1px solid var(--line);border-radius:16px;position:relative}
 .tk{display:grid;grid-template-columns:minmax(0,1fr) 112px}
 .tk::before,.pr::before{content:"";position:absolute;left:0;top:14px;bottom:14px;width:4px;border-radius:0 3px 3px 0;background:var(--line)}
-.t-a::before{background:var(--py)}.t-b::before{background:#ff9a6e}.t-c::before{background:#7fb08f}.t-chk::before{background:#c99a00}
+.t-elite::before{background:var(--elite)}.t-strong::before{background:var(--strong)}.t-good::before{background:var(--good)}.t-mod::before{background:var(--mod)}.t-chk::before{background:#c99a00}
 .tk-m{padding:12px 12px 12px 18px}
 .tk-k{display:flex;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--mute);font-weight:500}
-.tk-k .rk{font:800 13px 'Barlow Condensed','Arial Narrow',sans-serif;color:var(--ink)}
+.tk-k .rk{font:800 13px Inter,system-ui,sans-serif;color:var(--ink)}
 .tk h3{font-size:22px;margin:2px 0}
 .tk-s{font-size:13px;color:var(--mute)}.tk-s b{color:var(--ink);font-weight:600}
-.tk-w{font-size:13px;color:light-dark(#8a6400,#e0b32a);margin-top:4px;font-weight:600}
+.tk-w{font-size:13px;color:#e0b32a;margin-top:4px;font-weight:600}
 .tk-r{border-left:2px dashed var(--line);padding:12px 10px;display:grid;justify-items:center;align-content:center;gap:4px;text-align:center;position:relative}
 .tk-r::before,.tk-r::after{content:"";position:absolute;left:-9px;width:16px;height:16px;border-radius:50%;background:var(--bg);border:1px solid var(--line)}
 .tk-r::before{top:-9px}.tk-r::after{bottom:-9px}
-.tk-e{font:800 26px/1 'Barlow Condensed','Arial Narrow',sans-serif}
-.t-a .tk-e,.t-b .tk-e{color:var(--py)}.t-x .tk-e{color:var(--dn)}
-.tg{font-size:11px;font-weight:800;padding:1px 8px;border-radius:99px;background:var(--pybg);color:var(--py)}
-.t-c .tg{background:transparent;border:1px solid var(--line);color:var(--mute)}.t-chk .tg{background:light-dark(#fff1c2,#3a2e05);color:light-dark(#8a6400,#e0b32a)}
+.tk-e{font:800 26px/1 Inter,system-ui,sans-serif}
+.t-elite .tk-e{color:var(--elite)}.t-strong .tk-e{color:var(--strong)}.t-good .tk-e{color:var(--good)}.t-pass .tk-e,.t-mod .tk-e{color:var(--dn)}
+.tg{font-size:11px;font-weight:800;padding:1px 8px;border-radius:99px;border:1px solid currentColor;color:var(--mod);white-space:nowrap}
+.tg.t-elite,.t-elite .tg{color:var(--elite);background:#0f2c22}.tg.t-strong,.t-strong .tg{color:var(--strong);background:#0d2433}.tg.t-good,.t-good .tg{color:var(--good);background:#2e2410}.t-chk .tg{color:#e0b32a;background:#3a2e05}
+details.more{margin-top:12px;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:4px 12px}details.more>summary{cursor:pointer;font-weight:700;padding:10px 0}details.more>summary span{font-weight:500;color:var(--mute);font-size:13px;margin-left:6px}details.more .list{padding-bottom:10px}
 .tk-u{font-size:12px;font-weight:600;color:var(--mute)}
 .sv{min-height:34px;padding:4px 10px;font-size:13px;background:transparent;color:var(--ink);border:1px solid var(--line)}
-.sv.on{background:var(--py);border-color:var(--py);color:#fff}
+.sv.on{background:var(--py);border-color:var(--py);color:#04140d}
 .sv.sm{min-height:36px;min-width:40px;padding:4px 8px}
 .sec{grid-column:1/-1;display:grid;gap:2px;margin:10px 0 2px}.sec h2{font-size:26px}.sec span{font-size:13px;color:var(--mute)}
 .empty{background:var(--card);border:2px dashed var(--line);border-radius:16px;padding:28px;display:grid;gap:4px;text-align:center}
@@ -99,15 +95,15 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 <main>
 <section class="view" id="v-board">
 <div class="hero"><div class="wrap">
-<h1 id="bh">Loading the board…</h1><div class="bs" id="bsub"></div><div class="st" id="stamp"></div>
-<div class="field" aria-label="Top plays charted by edge, 0 to 16 percent and up"><div class="yd"><span>0%</span><span>4%</span><span>8%</span><span>12%</span><span>16%+</span></div><div id="field"></div><div class="ez">EDGE ZONE</div></div>
-<div class="legend">Each pylon is one of the six best plays. The farther downfield, the bigger the edge over the price.</div>
+<h1 id="bh">Loading the board…</h1><div class="st" id="stamp"></div>
+<div class="kpi" id="kpi"></div>
+<div class="scroll"><table class="tt" id="ttab"></table></div>
 </div></div>
 <div class="wrap">
 <div class="chips" id="bmode"><button data-m="card" class="on">Card</button><button data-m="games">Every game</button><button data-m="windows">By kickoff</button><button data-m="td">Anytime TD</button><button data-m="pickem">Pick'em</button><button data-m="matchups">Matchups</button></div>
 <div class="chips" id="bchips"><button data-f="all" class="on">All</button><button data-f="prop">Props</button><button data-f="Spread">Spreads</button><button data-f="Total">Totals</button><button data-f="ML">Moneylines</button><select id="minev" aria-label="Minimum EV"><option value="-99">Any EV</option><option value="0" selected>EV ≥ 0%</option><option value="2.5">EV ≥ 2.5%</option><option value="5">EV ≥ 5%</option></select><span class="note" id="bcount"></span></div>
 <div class="list cols" id="blist"></div>
-<p class="note">EV is the expected return per $1 at the listed price, from the model's probability. Tiers: A ≥ 8%, B 4–8%, C 1.5–4%. Card plays get stakes. Leans between 1% and 1.5% get half a unit. "Check" means the line is far from the player's averages or he has an injury tag. Units come from your bankroll on the Saved tab. Information only. Bet within your means: 1-800-GAMBLER.</p>
+<p class="note">Tiers: <b style="color:var(--elite)">Elite</b> means 8%+ edge, 58%+ win probability, and all three signals (market, form, volume) present and agreeing on a true model edge. <b style="color:var(--strong)">Strong</b> means 5%+ edge, 55%+ and at least two signals agreeing. <b style="color:var(--good)">Good</b> means 3%+. Low-volume props (receptions lines of 1.5 or lower, yardage lines under 15, anytime TDs) top out at Good. The card holds at most 2 bets per game and 4 per market. Moderate and Pass plays are hidden. A "price edge" comes from line shopping more than the model. Card plays get stakes. Leans between 1% and 1.5% get half a unit. "Check" means the line is far from the player's averages or he has an injury tag. Units come from your bankroll on the Saved tab. Information only. Bet within your means: 1-800-GAMBLER.</p>
 </div></section>
 
 <style>
@@ -118,12 +114,12 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 .pr .tk-r{border-left:2px dashed var(--line)}
 .inj{color:#fff;background:#b3261e;border-radius:6px;padding:0 6px;font-weight:700}
 .pd{padding:0 14px 14px 18px;display:grid;gap:10px}
-.injb{background:light-dark(#fff4e0,#2c1d08);border-radius:10px;padding:8px 10px;font-size:13px;display:grid;gap:2px}.injb b{font-size:13px}
+.injb{background:#1d1708;border-radius:10px;padding:8px 10px;font-size:13px;display:grid;gap:2px}.injb b{font-size:13px}
 .spark{height:70px;display:flex;align-items:flex-end;gap:4px;position:relative;background:var(--bg);border-radius:10px;padding:6px 8px}
 .spark i{flex:1;background:var(--dn);border-radius:3px 3px 0 0;opacity:.7}.spark i.ov{background:var(--py);opacity:1}
 .spark em{position:absolute;left:6px;right:6px;border-top:2px dashed var(--ink);opacity:.5}
 .kv{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr));gap:6px}
-.kv div{background:var(--bg);border-radius:10px;padding:7px 9px}.kv span{display:block;font-size:11px;color:var(--mute)}.kv b{font:700 19px 'Barlow Condensed','Arial Narrow',sans-serif}
+.kv div{background:var(--bg);border-radius:10px;padding:7px 9px}.kv span{display:block;font-size:11px;color:var(--mute)}.kv b{font:700 19px Inter,system-ui,sans-serif}
 .inputs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:8px}
 .inputs.two{grid-template-columns:repeat(2,minmax(0,1fr))}
 .inputs label{font-size:12px;color:var(--mute);display:grid;gap:3px}
@@ -141,9 +137,9 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 <style>
 .gm{background:var(--card);border:1px solid var(--line);border-radius:16px;overflow:hidden}
 .sb{background:var(--turf);color:var(--chalk);display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:12px 14px}
-.sb .tm b{font:800 38px/1 'Barlow Condensed','Arial Narrow',sans-serif;display:block}.sb .tm span{font-size:13px;opacity:.75}.sb .tm.r{text-align:right}
-.sb .at{text-align:center;display:grid;font-size:12px;opacity:.9}.sb .at b{font:700 18px 'Barlow Condensed','Arial Narrow',sans-serif;color:#ffb08f}
-.wp{height:6px;background:var(--chalk);}.wp i{display:block;height:100%;background:var(--py)}
+.sb .tm b{font:800 38px/1 Inter,system-ui,sans-serif;display:block}.sb .tm span{font-size:13px;opacity:.75}.sb .tm.r{text-align:right}
+.sb .at{text-align:center;display:grid;font-size:12px;opacity:.9}.sb .at b{font:700 18px Inter,system-ui,sans-serif;color:var(--py)}
+.wp{height:6px;background:var(--strong)}.wp i{display:block;height:100%;background:var(--py)}
 .gm>.note{padding:8px 14px 0}
 .ge{padding:8px 14px;display:grid;gap:2px}
 .gl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:4px 0;border-bottom:1px solid var(--line);font-size:15px}
@@ -163,15 +159,15 @@ section.view{display:none;padding:18px 0 32px}section.view.on{display:block}
 .panel h3{font-size:24px}
 .f{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr));gap:8px}
 .f label{font-size:12px;color:var(--mute);display:grid;gap:3px}
-.score{background:#091f13;color:var(--chalk);border-radius:14px;padding:12px;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;border:3px solid #1d3b29}
+.score{background:#05070b;color:var(--chalk);border-radius:14px;padding:12px;display:grid;grid-template-columns:1fr auto 1fr;gap:10px;align-items:center;border:1px solid var(--line)}
 .score .sd{display:grid;justify-items:center;gap:2px}
-.score .sd b{font:800 22px 'Barlow Condensed','Arial Narrow',sans-serif}
-.score input{background:#000;border:1px solid #2b4d38;color:#ffcf5a;font:800 40px/1 'Barlow Condensed','Arial Narrow',sans-serif;text-align:center;padding:4px;border-radius:8px;max-width:110px}
+.score .sd b{font:800 22px Inter,system-ui,sans-serif}
+.score input{background:#000;border:1px solid var(--line);color:var(--py);font:800 40px/1 Inter,system-ui,sans-serif;text-align:center;padding:4px;border-radius:8px;max-width:110px}
 .score .clk{display:grid;gap:6px;justify-items:center}.score .clk input{font-size:24px;max-width:90px;color:var(--chalk)}
 .score .clk span{font-size:11px;opacity:.7}
 .out{background:var(--turf);color:var(--chalk);border-radius:12px;padding:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,104px),1fr));gap:10px}
-.out span{display:block;font-size:11px;opacity:.75}.out b{font:700 21px 'Barlow Condensed','Arial Narrow',sans-serif}
-.out .call{grid-column:1/-1;font-weight:700;font-size:15px}.out .call.go{color:#ffb08f}
+.out span{display:block;font-size:11px;opacity:.75}.out b{font:700 21px Inter,system-ui,sans-serif}
+.out .call{grid-column:1/-1;font-weight:700;font-size:15px}.out .call.go{color:var(--py)}
 .pull{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.pull label{display:flex;gap:6px;align-items:center;font-size:13px;color:var(--mute)}.pull input{width:auto}
 </style>
 <section class="view" id="v-live">
@@ -202,13 +198,13 @@ Novig, -136, 132</textarea><div class="scroll"><table class="bt" id="sco"></tabl
 
 <style>
 .bsum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1px;background:var(--line);border-radius:16px;overflow:hidden;margin:12px 0}
-.bsum div{background:var(--turf);color:var(--chalk);padding:10px 12px}.bsum span{display:block;font-size:11px;opacity:.75}.bsum b{font:800 24px 'Barlow Condensed','Arial Narrow',sans-serif}
-.bsum .warn{grid-column:1/-1;background:#5a1f0a;font-size:13px;font-weight:600}
+.bsum div{background:var(--turf);color:var(--chalk);padding:10px 12px}.bsum span{display:block;font-size:11px;opacity:.75}.bsum b{font:800 24px Inter,system-ui,sans-serif}
+.bsum .warn{grid-column:1/-1;background:#3a1a0a;font-size:13px;font-weight:600}
 .sl{padding:12px 14px;display:grid;gap:10px}
 .sl.done{opacity:.72}
 .sl-t{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:10px}
 .sl h3{font-size:21px;margin:2px 0}
-.sl-u{display:grid;justify-items:center;gap:2px}.sl-u input{font:800 28px 'Barlow Condensed','Arial Narrow',sans-serif;text-align:center;padding:4px;color:var(--py)}.sl-u span{font-size:12px;color:var(--mute)}
+.sl-u{display:grid;justify-items:center;gap:2px}.sl-u input{font:800 28px Inter,system-ui,sans-serif;text-align:center;padding:4px;color:var(--py)}.sl-u span{font-size:12px;color:var(--mute)}
 .res{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .res button{min-height:38px;padding:4px 12px;background:transparent;color:var(--ink);border:1px solid var(--line);font-size:14px}
 .res button.on{background:var(--ink);color:var(--bg)}
@@ -451,7 +447,7 @@ const isOut=s=>/^(out|injured reserve|ir\b|doubtful|suspended|pup|reserve)/i.tes
 const isQ=s=>/questionable|dnp/i.test(String(s||''));
 const injOf=n=>INJ[nm(n)]||null;
 function injFromStats(){if(!STATS||!STATS.players)return;for(const k in STATS.players){const P=STATS.players[k];if(P.inj&&!INJ[k])INJ[k]={n:P.n,s:P.inj,pos:P.pos,team:P.team,src:'nflverse'}}}
-let U=ld('edge-in',{p:{},g:{}}),SAVED=ld('edge-saved',[]),BK=ld('edge-bank',{start:350,unit:10,maxU:3,kf:.5,cap:30,card:20});
+let U=ld('edge-in',{p:{},g:{}}),SAVED=ld('edge-saved',[]),BK=ld('edge-bank',{start:350,unit:10,maxU:3,kf:.5,cap:30,card:12});
 const saveU=()=>sv('edge-in',U),saveS=()=>sv('edge-saved',SAVED),saveB=()=>sv('edge-bank',BK);
 
 /* ---------- models ---------- */
@@ -559,17 +555,34 @@ const sz=(p,sc)=>{const z=size(p);if(!z.u||sc==null)return z;let u=Math.max(.5,M
 function allPlays(){PM={};const out=[];
  PROPS.forEach(x=>{const r=propModel(x);if(r.out)return;const g=r.g;out.push({id:'p:'+x.id+':'+r.side,kind:'prop',t:'Prop',x,r,label:r.D==='y'?x.n+(r.side==='Over'?' to score':' no TD'):x.n+' '+r.side+' '+x.l,mkt:ML[x.m],meta:g?g.a+' @ '+g.h+' · '+g.k:'',price:r.price,book:r.book,p:r.p,pm:r.pm,e:r.e,flag:r.flag,why:r.why,q:r.IA.q,rank:r.flag?r.e*.25:r.e})});
  GAMES.forEach(g=>gameEdges(g).out.forEach(o=>out.push({id:o.id,kind:'game',t:o.t,label:o.side,mkt:o.t==='ML'?'Moneyline':o.t,meta:g.a+' @ '+g.h+' · '+g.k,price:o.price,book:o.book,p:o.p,pm:o.pm,e:o.e,flag:o.price>400,why:o.price>400?'Longshot: small edges on big underdogs are mostly noise':'',rank:o.price>400?o.e*.25:o.e})));
- out.sort((a,b)=>b.rank-a.rank);out.forEach(p=>PM[p.id]=p);return out}
+ out.forEach(conf);out.sort((a,b)=>b.score-a.score);out.forEach(p=>PM[p.id]=p);return out}
+/* MySpariEdge-style confidence tiers: Elite / Strong / Good / Moderate / Pass.
+   A play needs EV, win probability, agreement between independent estimates, and an edge that is more than price shopping. */
+function conf(p){
+ let agree=1,src='model';
+ if(p.kind==='prop'){const r=p.r,x=p.x,dir=p.label.includes(' Under ')||p.label.endsWith(' no TD')?-1:1;const est=[[r.mk,'market'],[r.st,'form'],[r.us,'volume']].filter(e=>e[0]!=null);
+  const ag=est.filter(e=>e[1]==='market'?Math.sign(r.pn-.5)===dir:Math.sign(e[0]-x.l)===dir).length;agree=est.length?ag/est.length:0;p.agree=ag+'/'+est.length;
+  if(Math.abs(p.p-p.pm)<.012)src='price'}
+ else{src=Math.abs(p.p-p.pm)<.012?'price':'model';agree=.67;p.agree=''}
+ p.src=src;
+ const e=p.e,pr=p.p;let t='pass';
+ const nSig=p.kind==='prop'?+(p.agree||'0/0').split('/')[1]:0,lowVol=p.kind==='prop'&&((p.x.m==='recs'&&p.x.l<=1.5)||(DIST(p.x.m)==='n'&&p.x.l<15)||p.x.m==='atd');
+ if(!p.flag&&!lowVol&&e>=.08&&pr>=.58&&agree>=.99&&nSig>=3&&src==='model'&&p.kind==='prop')t='elite';
+ else if(!p.flag&&!lowVol&&e>=.05&&pr>=.55&&agree>=.66&&(p.kind!=='prop'||nSig>=2))t='strong';
+ else if(!p.flag&&e>=.03)t='good';
+ else if(e>=.01)t='mod';
+ p.tier=t;const tw={elite:4,strong:3,good:2,mod:1,pass:0}[t];
+ p.score=tw*10+Math.min(e,.15)*100*(.6+.4*agree)*(src==='price'?.7:1)}
 const pnl=s=>s.res==='W'?s.u*BK.unit*(dec(s.price)-1):s.res==='L'?-s.u*BK.unit:0;
 const bankNow=()=>BK.start+SAVED.reduce((t,s)=>t+pnl(s),0);
-function size(pl){const bank=bankNow(),pS=.65*pl.p+.35*(pl.pm??pl.p),b=dec(pl.price)-1,k=(b*pS-(1-pS))/b;if(k<=0||pl.e<.01)return{u:0,usd:0};let st=k*BK.kf*bank;if(pl.flag)st*=.5;if(pl.q)st*=.75;let u=Math.round(st/BK.unit*2)/2;u=cl(u,.5,BK.maxU);return{u,usd:+(u*BK.unit).toFixed(2)}}
+function size(pl){const bank=bankNow(),pS=.65*pl.p+.35*(pl.pm??pl.p),b=dec(pl.price)-1,k=(b*pS-(1-pS))/b;if(k<=0||pl.e<.01||pl.tier==='pass')return{u:0,usd:0};let st=k*BK.kf*bank;const capU={elite:BK.maxU,strong:Math.min(2,BK.maxU),good:1,mod:.5}[pl.tier||'good']??1;if(pl.flag)st*=.5;if(pl.q)st*=.75;let u=Math.round(st/BK.unit*2)/2;u=cl(u,.5,Math.max(.5,capU));return{u,usd:+(u*BK.unit).toFixed(2)}}
 function toggleSave(id){const i=SAVED.findIndex(s=>s.id===id);if(i>=0)SAVED.splice(i,1);else{const p=PM[id];if(!p)return;const z=sz(p,SCALE);SAVED.unshift({id,label:p.label,mkt:p.mkt,meta:p.meta,price:p.price,book:p.book,p:p.p,pm:p.pm,e:p.e,flag:p.flag,u:z.u||.5,at:Date.now(),res:'',close:''})}saveS();renderAll()}
 
 /* ---------- views ---------- */
-const tierOf=p=>p.flag?'chk':p.e>=.08?'a':p.e>=.04?'b':p.e>=.015?'c':'x';
-const TL={a:'A',b:'B',c:'C',chk:'Check',x:''};
+const tierOf=p=>p.flag?'chk':p.tier||'pass';
+const TL={elite:'Elite',strong:'Strong',good:'Good',mod:'Moderate',pass:'Pass',chk:'Check'};
 function ticket(p,i,sc){const z=sz(p,sc==null?1:sc),on=SAVED.some(s=>s.id===p.id),t=tierOf(p);
- return `<article class="tk t-${t}"><div class="tk-m"><div class="tk-k">${i!=null?`<span class="rk">${i+1}</span>`:''}<span>${esc(p.mkt)}</span><span>${esc(p.meta)}</span></div><h3>${esc(p.label)}</h3><div class="tk-s">${esc(fa(p.price))} <b>${esc(p.book)}</b> · model ${(p.p*100).toFixed(1)}% · fair ${fa(am(p.p))}</div>${p.flag?`<div class="tk-w">${esc(p.why)}. Verify news before betting.</div>`:''}</div>
+ return `<article class="tk t-${t}"><div class="tk-m"><div class="tk-k">${i!=null?`<span class="rk">${i+1}</span>`:''}<span>${esc(p.mkt)}</span><span>${esc(p.meta)}</span></div><h3>${esc(p.label)}</h3><div class="tk-s">${esc(fa(p.price))} <b>${esc(p.book)}</b> · win ${(p.p*100).toFixed(1)}% · fair ${fa(am(p.p))}${p.agree?' · signals '+p.agree:''}${p.src==='price'?' · price edge':''}</div>${p.flag?`<div class="tk-w">${esc(p.why)}. Verify news before betting.</div>`:''}</div>
  <div class="tk-r"><div class="tk-e">${pc(p.e)}</div>${TL[t]?`<span class="tg">${TL[t]}</span>`:''}<div class="tk-u">${z.u?z.u+'u · $'+z.usd:'pass'}</div><button class="sv ${on?'on':''}" data-save="${esc(p.id)}" aria-pressed="${on}">${on?'★ Saved':'☆ Save'}</button></div></article>`}
 let BF='all',MODE='card';
 const thisWeek=()=>{const d=new Date();d.setHours(6,0,0,0);d.setDate(d.getDate()+((3-d.getDay()+7)%7||7));const wed=d.getTime();return g=>!(g&&g.o>1e9&&g.o>=wed)};
@@ -587,23 +600,21 @@ function renderMode(all,f){const tw=thisWeek(),el=$('#blist');let h='';
   h=Object.entries(W).sort((a,b)=>WO[a[0]]-WO[b[0]]).map(([k,ps])=>`<div class="sec"><h2>${esc(k)} · best ${Math.min(3,ps.length)}</h2><span>Top plays for this kickoff window.</span></div>`+ps.slice(0,3).map((p,i)=>ticket(p,i,1)).join('')).join('')||'<p class="note">No edges this week yet.</p>'}
  el.innerHTML=h}
 function renderBoard(){
- const all=allPlays(),min=+$('#minev').value/100,good=all.filter(p=>!p.flag&&p.e>=.015);
- const top=all.filter(p=>!p.flag).slice(0,6);
- $('#bh').textContent=good.length+' plays clear an edge tier this week';
- $('#bsub').textContent=top[0]?'Best: '+top[0].label+(top[0].kind==='prop'?' '+top[0].mkt:'')+' at '+fa(top[0].price)+' ('+pc(top[0].e)+' EV)':'';
+ const all=allPlays(),min=+$('#minev').value/100;
  $('#stamp').textContent=STAMP+(INJT?' · injuries '+INJT:'');
- $('#field').innerHTML=top.map(p=>{const x=cl(p.e/.16,0,1)*88+4;return `<div class="lane"><div class="ln">${esc(p.label)}<span>${esc(p.kind==='prop'?p.mkt:p.meta.split(' · ')[0])}</span></div><div class="pyl" style="left:${x.toFixed(1)}%"><i></i><b>${pc(p.e)}</b></div></div>`}).join('');
  const f=all.filter(p=>(BF==='all'||(BF==='prop'?p.kind==='prop':p.t===BF))&&p.e>=min);
  if(MODE!=='card'){renderMode(all,f);return}
  const wed=(()=>{const d=new Date();d.setHours(6,0,0,0);d.setDate(d.getDate()+((3-d.getDay()+7)%7||7));return d.getTime()})();
  const tw=p=>{const g=p.kind==='prop'?(p.r&&p.r.g):GAMES.find(x=>p.id.startsWith('g:'+x.id+':'));const o=g?g.o:0;return !(o>1e9&&o>=wed)};
  const now=f.filter(tw),later=f.filter(p=>!tw(p)),clean=now.filter(p=>!p.flag);
  const gk=p=>p.meta.split(' · ')[0],pk=p=>p.kind==='prop'?p.x.n:p.id;const C=[],cg={},cm={},cp={};
- for(const p of clean){if(C.length>=(BK.card||20))break;if(p.e<.005||(p.e<.015&&C.length>=12))continue;const g=gk(p),m=p.mkt;if((cg[g]||0)>=3||(cm[m]||0)>=8||cp[pk(p)])continue;C.push(p);cg[g]=(cg[g]||0)+1;cm[m]=(cm[m]||0)+1;cp[pk(p)]=1}
- const cid=new Set(C.map(p=>p.id)),rest=now.filter(p=>!cid.has(p.id));
+ for(const p of clean){if(C.length>=(BK.card||12))break;if(p.tier!=='elite'&&p.tier!=='strong')continue;const g=gk(p),m=p.mkt;if((cg[g]||0)>=2||(cm[m]||0)>=4||cp[pk(p)])continue;C.push(p);cg[g]=(cg[g]||0)+1;cm[m]=(cm[m]||0)+1;cp[pk(p)]=1}
+  const cid=new Set(C.map(p=>p.id)),rest=now.filter(p=>!cid.has(p.id));
  const raw=C.reduce((t,p)=>t+size(p).usd,0),cap=bankNow()*BK.cap/100,sc=raw>cap?cap/raw:1;SCALE=sc;
  const stake=C.reduce((t,p)=>t+sz(p,sc).usd,0);
- $('#blist').innerHTML=(C.length?`<div class="sec"><h2>Your card · ${C.length} bets</h2><span>$${stake.toFixed(0)} across the card (${(stake/bankNow()*100).toFixed(0)}% of bankroll)${sc<1?' · stakes scaled toward your '+BK.cap+'% cap (half-unit minimum)':''} · max 3 per game, 8 per market</span></div>`+C.map((p,i)=>ticket(p,i,sc)).join(''):'')+(rest.length?`<div class="sec"><h2>Leans and checks · ${rest.length}</h2><span>Smaller edges and flagged plays. Read the note before betting.</span></div>`+rest.slice(0,80).map((p,i)=>ticket(p,C.length+i,0)).join(''):'')+(later.length?`<div class="sec"><h2>Next week, early lines · ${later.filter(p=>p.e>=.015&&!p.flag).length} edges</h2><span>Lines open early and move. Revisit after Thursday's update.</span></div>`+later.filter(p=>p.e>0).slice(0,30).map((p,i)=>ticket(p,i,0)).join(''):'')||'<p class="note">Nothing clears that filter.</p>';
+ const good=rest.filter(p=>p.tier==='good'&&!p.flag);
+ $('#blist').innerHTML=(C.length?`<div class="sec"><h2>Best bets · ${C.length}</h2><span>Elite and Strong only, ranked by confidence. $${stake.toFixed(0)} suggested (${(stake/bankNow()*100).toFixed(0)}% of bankroll)${sc<1?', scaled to your '+BK.cap+'% cap':''}.</span></div>`+C.map((p,i)=>ticket(p,i,sc)).join(''):'<div class="sec"><h2>No Elite or Strong plays right now</h2><span>Nothing clears the bar. Passing is a position.</span></div>')+(good.length?`<details class="more"><summary>Good plays · ${good.length} <span>smaller edges, 1 unit max</span></summary><div class="list cols">${good.slice(0,40).map((p,i)=>ticket(p,i,0)).join('')}</div></details>`:'')+(later.length?`<details class="more"><summary>Next week, early lines · ${later.filter(p=>p.tier==='elite'||p.tier==='strong').length} best bets</summary><div class="list cols">${later.filter(p=>p.tier==='elite'||p.tier==='strong').slice(0,15).map((p,i)=>ticket(p,i,0)).join('')}</div></details>`:'');
+ renderHero(C,now);
  $('#bcount').textContent=f.length+' shown';
 }
 function renderProps(){
@@ -641,6 +652,10 @@ function renderSaved(){
  <div class="res">${['W','L','P'].map(r=>`<button data-r="${r}" class="${s.res===r?'on':''}">${{W:'Won',L:'Lost',P:'Push'}[r]}</button>`).join('')}<label>Closing price<input data-f="close" type="number" value="${esc(s.close)}" placeholder="e.g. -125"></label>${clv!=null?`<span class="clv ${clv>0?'up':'dn'}">CLV ${pc(clv)}</span>`:''}${s.res?`<span class="clv ${pnl(s)>=0?'up':'dn'}">${pnl(s)>=0?'+':'−'}$${Math.abs(pnl(s)).toFixed(2)}</span>`:''}<button data-x="1" class="del" aria-label="Remove">Remove</button></div></article>`}).join(''):'<div class="empty"><b>Your slip is empty.</b><span>Tap ☆ Save on any ticket and it lands here with a unit size.</span></div>';
  ['bk0','bku','bkm','bkf','bkc','bkn'].forEach((id,j)=>{const k=['start','unit','maxU','kf','cap','card'][j];if(document.activeElement!==$('#'+id))$('#'+id).value=BK[k]})}
 
+function renderHero(C,now){const T={elite:0,strong:0,good:0};now.forEach(p=>{if(!p.flag&&T[p.tier]!=null)T[p.tier]++});
+ $('#bh').textContent=C.length?C.length+' best bets this week':'No best bets yet this week';
+ $('#kpi').innerHTML=[['Elite',T.elite],['Strong',T.strong],['Good',T.good],['Avg edge',C.length?pc(C.reduce((t,p)=>t+p.e,0)/C.length):'—'],['Bankroll','$'+bankNow().toFixed(0)]].map(k=>`<div><span>${k[0]}</span><b>${k[1]}</b></div>`).join('');
+ $('#ttab').innerHTML=`<tr><th>#</th><th>Player &amp; prop</th><th>Best book</th><th>Fair</th><th>Edge</th><th>Units</th></tr>`+C.slice(0,8).map((p,i)=>{const z=sz(p,SCALE);return `<tr><td class="n">${i+1}</td><td><b>${esc(p.label)}</b> <span class="tg t-${p.tier}">${TL[p.tier]}</span><div class="sub">${esc(p.mkt)} · ${esc(p.meta)}</div></td><td>${esc(fa(p.price))}<div class="sub">${esc(p.book)}</div></td><td>${fa(am(p.p))}</td><td class="edge">${pc(p.e)}</td><td>${z.u||'—'}u</td></tr>`}).join('')||'<tr><td colspan="6" class="sub">No best bets yet.</td></tr>'}
 /* ---------- live ---------- */
 const rem=(q,c)=>{const m=String(c).split(':');const left=(+m[0]||0)+(+m[1]||0)/60;q=cl(+q||1,1,5);if(q===5)return{el:60,r:Math.max(left,0)/60};const el=(q-1)*15+(15-cl(left,0,15));return{el,r:Math.max(60-el,0)/60}};
 const outs=(cells,call,go)=>cells.map(c=>`<div><span>${c[0]}</span><b>${c[1]}</b></div>`).join('')+(call?`<div class="call ${go?'go':''}">${call}</div>`:'');
