@@ -1,0 +1,204 @@
+{
+ "generated": "2026-12-13T07:30:32.825213+00:00",
+ "season": 2026,
+ "start_week": 5,
+ "rows": {
+  "player_weeks": 13455,
+  "games": 272,
+  "plays": 23767
+ },
+ "games": {
+  "n": 194,
+  "spread_residual_sd": 11.8,
+  "total_residual_sd": 13.3,
+  "home_cover_pct": 46.5,
+  "over_pct": 52.6,
+  "spread_winprob_calibration": {
+   "20-30%": {
+    "n": 7,
+    "home_win": 28.6
+   },
+   "30-40%": {
+    "n": 39,
+    "home_win": 28.2
+   },
+   "40-50%": {
+    "n": 34,
+    "home_win": 35.3
+   },
+   "50-60%": {
+    "n": 38,
+    "home_win": 57.9
+   },
+   "60-70%": {
+    "n": 46,
+    "home_win": 67.4
+   },
+   "70-80%": {
+    "n": 19,
+    "home_win": 68.4
+   },
+   "80-90%": {
+    "n": 11,
+    "home_win": 90.9
+   }
+  },
+  "wind_unders": {
+   "0-9": {
+    "n": 32,
+    "avg_vs_total": -0.31,
+    "under_pct": 50.0,
+    "roi_unders_-110": -4.5
+   },
+   "10-14": {
+    "n": 12,
+    "avg_vs_total": 2.92,
+    "under_pct": 50.0,
+    "roi_unders_-110": -4.5
+   }
+  },
+  "ml_vs_spread_rule": {
+   "n": 111,
+   "win_pct": 51.4,
+   "roi_at_-110": -2.0
+  }
+ },
+ "props": {
+  "pass": {
+   "n": 226,
+   "mae": {
+    "season": 64.97,
+    "l5": 65.81,
+    "form": 64.99,
+    "form_env": 65.21,
+    "usage": 67.02,
+    "usage_c": 67.23,
+    "form_env_c": 65.13,
+    "blend": 64.64
+   },
+   "bias": {
+    "season": 7.08,
+    "form_env": 9.37,
+    "usage": 8.59
+   },
+   "best_usage_weight_vs_form": 0.2,
+   "proxy_bets": {
+    "n": 36,
+    "win_pct": 52.8,
+    "roi_at_-110": 0.8
+   },
+   "calibration": {
+    "40-50%": {
+     "n": 100,
+     "hit": 43.0
+    },
+    "50-60%": {
+     "n": 126,
+     "hit": 53.2
+    }
+   }
+  },
+  "rec": {
+   "n": 782,
+   "mae": {
+    "season": 26.78,
+    "l5": 27.57,
+    "form": 27.04,
+    "form_env": 27.07,
+    "usage": 26.84,
+    "usage_c": 26.38,
+    "form_env_c": 27.02,
+    "blend": 26.34
+   },
+   "bias": {
+    "season": 2.25,
+    "form_env": 2.67,
+    "usage": 2.8
+   },
+   "best_usage_weight_vs_form": 0.75,
+   "proxy_bets": {
+    "n": 374,
+    "win_pct": 57.8,
+    "roi_at_-110": 10.3
+   },
+   "calibration": {
+    "40-50%": {
+     "n": 390,
+     "hit": 36.2
+    },
+    "50-60%": {
+     "n": 392,
+     "hit": 45.2
+    }
+   }
+  },
+  "recs": {
+   "n": 782,
+   "mae": {
+    "season": 1.83,
+    "l5": 1.86,
+    "form": 1.83,
+    "form_env": 1.84,
+    "usage": 1.87,
+    "usage_c": 1.84,
+    "form_env_c": 1.84,
+    "blend": 1.82
+   },
+   "bias": {
+    "season": 0.37,
+    "form_env": 0.4,
+    "usage": 0.48
+   },
+   "best_usage_weight_vs_form": 0.5,
+   "proxy_bets": {
+    "n": 409,
+    "win_pct": 61.9,
+    "roi_at_-110": 18.1
+   },
+   "calibration": {
+    "40-50%": {
+     "n": 552,
+     "hit": 37.3
+    },
+    "50-60%": {
+     "n": 230,
+     "hit": 45.2
+    }
+   }
+  },
+  "rush": {
+   "n": 284,
+   "mae": {
+    "season": 29.82,
+    "l5": 30.48,
+    "form": 29.91,
+    "form_env": 30.04,
+    "usage": 28.88,
+    "usage_c": 29.26,
+    "form_env_c": 29.96,
+    "blend": 29.25
+   },
+   "bias": {
+    "season": 0.05,
+    "form_env": 0.97,
+    "usage": -1.51
+   },
+   "best_usage_weight_vs_form": 0.85,
+   "proxy_bets": {
+    "n": 167,
+    "win_pct": 59.9,
+    "roi_at_-110": 14.3
+   },
+   "calibration": {
+    "40-50%": {
+     "n": 145,
+     "hit": 39.3
+    },
+    "50-60%": {
+     "n": 139,
+     "hit": 46.0
+    }
+   }
+  }
+ }
+}
