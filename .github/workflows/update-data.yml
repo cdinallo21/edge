@@ -1,7 +1,20 @@
 name: Update odds and stats
 
 on:
-  workflow_dispatch: {}
+  workflow_dispatch:
+    inputs:
+      markets:
+        description: "Prop markets to pull (comma list); blank = all, credit guard applies"
+        required: false
+        default: ""
+      days:
+        description: "Only games starting within this many days"
+        required: false
+        default: "2"
+      spend_all:
+        description: "Ignore the monthly credit spreading (use what is left now)"
+        required: false
+        default: "no"
   push:
     paths: [".github/run-now"]   # edit this file to trigger a run
   schedule:
@@ -29,7 +42,9 @@ jobs:
           ODDS_API_KEY: ${{ secrets.ODDS_API_KEY }}
           # Sunday run: only games in the next ~36h (Sun + Mon). Thursday run: next 5 days.
           SKIP_ODDS: ${{ github.event_name == 'push' && '1' || '' }}  # test pushes refresh stats only
-          DAYS_AHEAD: ${{ github.event.schedule == '0 16 * * 0' && '1.6' || '5' }}
+          PROP_MARKETS: ${{ github.event.inputs.markets }}
+          SPEND_ALL: ${{ github.event.inputs.spend_all }}
+          DAYS_AHEAD: ${{ github.event.inputs.days || (github.event.schedule == '0 16 * * 0' && '1.6' || '5') }}
         run: python scripts/build_data.py
       - name: Commit
         run: |

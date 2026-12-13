@@ -75,7 +75,7 @@ def pull_odds():
     while d.month == NOW.month:
         runs += d.weekday() in (3, 6)
         d += dt.timedelta(days=1)
-    left = (int(num(remaining, 10**6)) - RESERVE) // max(runs, 1)
+    left = (int(num(remaining, 10**6)) - RESERVE) // (1 if os.environ.get('SPEND_ALL', 'no').lower().startswith('y') else max(runs, 1))
     print(f"credits: {remaining} left, {runs} scheduled runs left this month -> {left} for this run", file=sys.stderr)
     per = max(0, min(len(mk), left // max(len(soon), 1)))
     if per < len(mk):
