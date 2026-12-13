@@ -260,6 +260,7 @@ Novig, -136, 132</textarea><div class="scroll"><table class="bt" id="sco"></tabl
 <div class="row2"><button type="button" id="rlines">Refresh lines (~3 credits)</button><button type="button" class="ghost" id="rall">Lines + all props (~3 + 4/game)</button></div><div class="note" id="rst2"></div></div>
 <div class="panel"><h3>What's loaded</h3><div id="srcs" class="note"></div></div>
 <div class="panel"><h3>Paste odds JSON</h3><textarea id="imp" rows="4" placeholder="Paste an Odds API response"></textarea><div class="row2"><button id="impb" type="button">Import</button><button class="ghost" id="rst" type="button">Clear my inputs</button></div><div class="note" id="impo"></div></div>
+<div class="panel" style="grid-column:1/-1"><h3>Backtest</h3><div id="btp"></div></div>
 <div class="panel"><h3>How the model works</h3><div class="note" style="font-size:14px">
 <p><b>Props: three estimates, blended.</b></p>
 <p><b>1. Market (about 55%+):</b> the consensus line, shifted by the lean in the no-vig price. The weight goes up when our other inputs are thin.</p>
@@ -268,7 +269,7 @@ Novig, -136, 132</textarea><div class="scroll"><table class="bt" id="sco"></tabl
 <p><b>Then:</b> injuries (the player's own status, volume freed up by injured teammates, a backup QB, missing defenders, O-line holes), a last-10 hit-rate nudge, and a normal curve per market to get the probability of clearing the line. EV is priced at the best price across your books.</p>
 <p><b>Guardrails:</b> each market's volume and form estimates are re-centered on the slate so their median matches the market's. The model then moves only 70% of the way from the market's no-vig probability toward its own, capped at 8 points for props and 5 for games. A bigger raw disagreement becomes a Check flag, not a bigger bet. Receptions use a Poisson model, since catches come in whole numbers.</p>
 <p><b>Shown, not scored:</b> snap share trend and line movement since open. Movement is already in the current line, so it would double-count.</p>
-<p><b>Games.</b> Fair win probability = 40% no-vig moneyline + 35% Novig exchange (or Kalshi) + 25% spread-implied. The expected margin is half that and half the market spread. The fair total trims half of the research-based wind, rain and cold effect (wind of 25+ mph means about 15% less scoring). Rest and bye weeks are left out: since 2011 they show no significant edge.</p>
+<p><b>Games.</b> Fair win probability = 40% no-vig moneyline + 35% Novig exchange (or Kalshi) + 25% spread-implied. The expected margin is half that and half the market spread. Totals use an SD of 13 points (from the season backtest). The fair total trims half of the research-based wind, rain and cold effect (wind of 25+ mph means about 15% less scoring). Rest and bye weeks are left out: since 2011 they show no significant edge.</p>
 <p><b>Live.</b> The pregame rate is blended with the in-game pace, and variance shrinks as the clock runs out.</p></div></div>
 </div></section>
 </div>
@@ -466,7 +467,7 @@ function propModel(x){
  let w=0;if(base!=null)w=.35*Math.min((season!=null&&!low?G:5)/10,1)+(l5!=null?.1:0);
  const opp=g&&tm?(g.h===tm?g.a:g.h):null,IA=injAdj(x,tm,opp);if(IA.q)w*=.7;
  const cs=CALON&&CAL[x.m]?CAL[x.m]:{s:1,u:1},st=base!=null?base*env*dv*IA.m/cs.s:null,mkA=mk*(1+(IA.m-1)*.5);
- const US=usageEst(x,{g,tm,opp,ts});let wU=0,us=null;if(US){us=US.est*IA.m/cs.u;wU=.25*US.n*(IA.q?.7:1);w=Math.min(w,.2)}
+ const US=usageEst(x,{g,tm,opp,ts});let wU=0,us=null;if(US){us=US.est*IA.m/cs.u;const sh=BTW[x.m]??.55,tot=.45*(IA.q?.7:1);wU=tot*sh*US.n;w=Math.min(w,tot*(1-sh))}
  const wM=1-w-wU,proj=Math.max(0,st!=null?wM*mkA+w*st+wU*(us??0):(1-wU)*mkA+wU*(us??0));
  const MV=moveOf(x,g);
  let pO=x.m==='recs'?1-pois(Math.floor(x.l),Math.max(proj,.05)*(IA.q?.97:1)):1-cdf((x.l-proj)/(IA.q?sd*1.12:sd));
@@ -485,11 +486,11 @@ function gameEdges(g){
  const u=U.g[g.id]||{},pH=fairHome(g),M=num(u.sp)!=null?-num(u.sp):.5*13.5*inv(pH)+.5*(-g.sp),WG=wxOf(g),T=num(u.t)??+(g.t*(1+(WG.tot-1)*.5)).toFixed(1),out=[];
  const ven=[...(g.bm||[]).filter(v=>bookOK(v.b))];if(!ven.length&&g.ml)ven.push({b:'Consensus',a:g.ml[0],h:g.ml[1]});
  const mAH=g.ml?nvH(g):null;
- for(const sd of['a','h']){const v=ven.filter(v=>v[sd]!=null).sort((x,y)=>dec(y[sd])-dec(x[sd]))[0];if(!v)continue;let p=sd==='h'?pH:1-pH;if(mAH!=null){const q=sd==='h'?mAH:1-mAH;p=q+cl(.7*(p-q),-.05,.05)}out.push({t:'ML',side:g[sd]+' ML',price:v[sd],book:v.b,p,pm:mAH!=null?(sd==='h'?mAH:1-mAH):imp(v[sd])/1.045,e:ev(p,v[sd])})}
+ for(const sd of['a','h']){const v=ven.filter(v=>v[sd]!=null).sort((x,y)=>dec(y[sd])-dec(x[sd]))[0];if(!v)continue;let p=sd==='h'?pH:1-pH;if(mAH!=null){const q=sd==='h'?mAH:1-mAH;p=q+cl(.5*(p-q),-.03,.03)}out.push({t:'ML',side:g[sd]+' ML',price:v[sd],book:v.b,p,pm:mAH!=null?(sd==='h'?mAH:1-mAH):imp(v[sd])/1.045,e:ev(p,v[sd])})}
  const sb=[{b:'Consensus',l:g.sp,pa:-110,ph:-110},...(g.bs||[]).filter(v=>bookOK(v.b))];
- for(const sd of['a','h']){let B=null;for(const v of sb){const pr=sd==='a'?v.pa:v.ph;if(pr==null)continue;const phR=cdf((M+v.l)/13.5),phM=cdf((-g.sp+v.l)/13.5),ph=phM+cl(.7*(phR-phM),-.05,.05),p=sd==='h'?ph:1-ph,e=ev(p,pr);if(!B||e>B.e)B={t:'Spread',side:sd==='h'?g.h+' '+fl(v.l):g.a+' '+fl(-v.l),price:pr,book:v.b,p,pm:imp(pr)/1.045,e}}if(B)out.push(B)}
+ for(const sd of['a','h']){let B=null;for(const v of sb){const pr=sd==='a'?v.pa:v.ph;if(pr==null)continue;const phR=cdf((M+v.l)/13.5),phM=cdf((-g.sp+v.l)/13.5),ph=phM+cl(.5*(phR-phM),-.03,.03),p=sd==='h'?ph:1-ph,e=ev(p,pr);if(!B||e>B.e)B={t:'Spread',side:sd==='h'?g.h+' '+fl(v.l):g.a+' '+fl(-v.l),price:pr,book:v.b,p,pm:imp(pr)/1.045,e}}if(B)out.push(B)}
  const tb=[{b:'Consensus',l:g.t,o:-110,u:-110},...(g.bt||[]).filter(v=>bookOK(v.b))];
- for(const sd of['o','u']){let B=null;for(const v of tb){if(v[sd]==null)continue;const poR=1-cdf((v.l-T)/10.5),poM=1-cdf((v.l-g.t)/10.5),po=poM+cl(.7*(poR-poM),-.05,.05),p=sd==='o'?po:1-po,e=ev(p,v[sd]);if(!B||e>B.e)B={t:'Total',side:(sd==='o'?'Over ':'Under ')+v.l,price:v[sd],book:v.b,p,pm:imp(v[sd])/1.045,e}}if(B)out.push(B)}
+ for(const sd of['o','u']){let B=null;for(const v of tb){if(v[sd]==null)continue;const poR=1-cdf((v.l-T)/13),poM=1-cdf((v.l-g.t)/13),po=poM+cl(.7*(poR-poM),-.04,.04),p=sd==='o'?po:1-po,e=ev(p,v[sd]);if(!B||e>B.e)B={t:'Total',side:(sd==='o'?'Over ':'Under ')+v.l,price:v[sd],book:v.b,p,pm:imp(v[sd])/1.045,e}}if(B)out.push(B)}
  out.forEach(o=>{o.id='g:'+g.id+':'+o.t+':'+o.side;o.g=g});return{pH,M,T,out,WG}}
 
 /* ---------- injuries ---------- */
@@ -549,6 +550,7 @@ function moveOf(x,g){if(!g||!g.eid||!OPEN[g.eid])return null;const o=OPEN[g.eid]
 
 /* ---------- plays + sizing ---------- */
 let PM={},SCALE=1;
+const BTW={pass:.2,patt:.2,pcmp:.2,rec:.75,recs:.5,rush:.85,ratt:.85}; // usage share of the stat weight, fit by the season backtest
 const sz=(p,sc)=>{const z=size(p);if(!z.u||sc==null)return z;let u=Math.max(.5,Math.round(z.u*sc*2)/2);if(sc===0)u=z.u>=1?.5:z.u;return{u,usd:+(u*BK.unit).toFixed(2)}};
 function allPlays(){PM={};const out=[];
  PROPS.forEach(x=>{const r=propModel(x);if(r.out)return;const g=r.g;out.push({id:'p:'+x.id+':'+r.side,kind:'prop',t:'Prop',x,r,label:x.n+' '+r.side+' '+x.l,mkt:ML[x.m],meta:g?g.a+' @ '+g.h+' · '+g.k:'',price:r.price,book:r.book,p:r.p,pm:r.pm,e:r.e,flag:r.flag,why:r.why,q:r.IA.q,rank:r.flag?r.e*.25:r.e})});
@@ -682,6 +684,7 @@ async function loadRepoData(){
  try{const r=await fetch('data/stats.json',{cache:'no-store'});if(r.ok){STATS=await r.json();injFromStats();changed=true}}catch(e){}
  try{const r=await fetch('data/odds.json',{cache:'no-store'});if(r.ok){const d=await r.json();if(d.events&&d.events.length){ingest(d.events,true);WEEK=d.week||'This week';STAMP='Odds pulled '+new Date(d.updated).toLocaleString([],{weekday:'short',month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})+(STATS?' · nflverse stats through week '+(STATS.last_week||'?'):'');changed=true}}}catch(e){}
  try{const r=await fetch('data/weather.json',{cache:'no-store'});if(r.ok){WX=(await r.json()).games||{};changed=true}}catch(e){}
+ try{const r=await fetch('data/backtest.json',{cache:'no-store'});if(r.ok){BT=await r.json();changed=true}}catch(e){}
  try{const r=await fetch('data/open.json',{cache:'no-store'});if(r.ok){OPEN=await r.json();changed=true}}catch(e){}
  if(changed){fillSelects();renderAll()}liveWeather()}
 async function liveWeather(){let n=0;for(const k in WX){const w=WX[k];if(w.roof!=='outdoor'||!w.t)continue;const day=w.t.slice(0,10);if(Date.parse(w.t)<Date.now()-4*36e5)continue;
@@ -728,9 +731,13 @@ function fillSelects(){const go=[...GAMES].sort((a,b)=>a.o-b.o);
  const pg=$('#pg').value;$('#pg').innerHTML='<option value="">All games</option>'+go.map(g=>`<option value="${esc(g.id)}">${esc(g.a)} @ ${esc(g.h)}</option>`).join('');$('#pg').value=pg;
  const lg=$('#lg').value;$('#lg').innerHTML=go.map(g=>`<option value="${esc(g.id)}">${esc(g.a)} @ ${esc(g.h)} · ${esc(g.k)}</option>`).join('');if(lg&&GAMES.some(g=>g.id===lg))$('#lg').value=lg;
  const lp=$('#lp').value;$('#lp').innerHTML=[...PROPS].sort((a,b)=>a.n.localeCompare(b.n)).map(x=>`<option value="${esc(x.id)}">${esc(x.n)} · ${esc(ML[x.m])} ${x.l}</option>`).join('');if(lp&&PROPS.some(p=>p.id===lp))$('#lp').value=lp}
+let BT=null;
+function renderBT(){const el=$('#btp');if(!el)return;if(!BT||!BT.props){el.innerHTML='<p class="note">Run the Backtest workflow to see results.</p>';return}const P=BT.props,G=BT.games||{},nm2={pass:'Pass yds',rush:'Rush yds',rec:'Rec yds',recs:'Receptions'};
+ el.innerHTML=`<p class="note">Walk-forward on ${BT.season}, weeks ${BT.start_week}+: ${BT.rows.player_weeks.toLocaleString()} player-games, ${G.n} graded games. Generated ${new Date(BT.generated).toLocaleDateString()}.</p><div class="scroll"><table class="bt"><tr><th>Market</th><th>n</th><th>Error: season avg</th><th>Error: Edge blend</th><th>Better by</th><th>Volume share</th></tr>${Object.entries(P).map(([m,v])=>`<tr><td>${nm2[m]||m}</td><td>${v.n}</td><td>${v.mae.season}</td><td>${v.mae.blend}</td><td>${((1-v.mae.blend/v.mae.season)*100).toFixed(1)}%</td><td>${Math.round(v.best_usage_weight_vs_form*100)}%</td></tr>`).join('')}</table></div>
+ <p class="note">Games: closing-spread residual SD ${G.spread_residual_sd}, totals SD ${G.total_residual_sd}. Home covered ${G.home_cover_pct}%, overs ${G.over_pct}%. Moneyline-vs-spread rule ${G.ml_vs_spread_rule?G.ml_vs_spread_rule.win_pct+'% ('+G.ml_vs_spread_rule.roi_at_-110+'% ROI)':'n/a'}.</p>`}
 function renderSrc(){$('#srcs').innerHTML=`<p>${esc(STAMP)}</p><ul>`+SRC.map(s=>`<li><b>${esc(s[0])}</b>: <a href="${esc(s[2])}">${esc(s[1])}</a></li>`).join('')+'</ul>'+(STATS?'<p>nflverse player stats, defense vs. position and injury reports are loaded.</p>':'<p>On your GitHub site, a scheduled job fills in odds from your 7 books plus nflverse game logs, defense vs. position and injuries.</p>')}
 function calibrate(){CALON=false;const by={};PROPS.forEach(x=>{const r=propModel(x);if(r.out)return;const b=by[x.m]=by[x.m]||{u:[],s:[]};if(r.rawU)b.u.push(r.rawU/Math.max(r.mk,.1));if(r.rawS)b.s.push(r.rawS/Math.max(r.mk,.1))});CAL={};for(const m in by){CAL[m]={u:by[m].u.length>=8?med(by[m].u):1,s:by[m].s.length>=8?med(by[m].s):1}}CALON=true}
-function renderAll(){calibrate();renderBoard();renderProps();renderGames();renderSaved();liveGame();liveProp();stale();tools();renderSrc()}
+function renderAll(){calibrate();renderBT();renderBoard();renderProps();renderGames();renderSaved();liveGame();liveProp();stale();tools();renderSrc()}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-save]');if(b){e.preventDefault();toggleSave(b.dataset.save)}});
 $('#bchips').addEventListener('click',e=>{const b=e.target.closest('button[data-f]');if(!b)return;BF=b.dataset.f;$$('#bchips button').forEach(x=>x.classList.toggle('on',x===b));renderBoard()});
 $('#minev').addEventListener('input',renderBoard);
