@@ -1,5 +1,5 @@
 {
- "generated": "2026-12-13T07:30:32.825213+00:00",
+ "generated": "2026-12-13T15:36:10.335986+00:00",
  "season": 2026,
  "start_week": 5,
  "rows": {
@@ -200,5 +200,41 @@
     }
    }
   }
+ },
+ "elo": {
+  "n_games": 1010,
+  "elo_mae_vs_result": 10.1,
+  "closing_mae_vs_result": 9.66,
+  "ats_gap_1+": {
+   "n": 722,
+   "win_pct": 47.9,
+   "roi_at_-110": -8.5
+  },
+  "ats_gap_2+": {
+   "n": 487,
+   "win_pct": 48.3,
+   "roi_at_-110": -7.9
+  },
+  "ats_gap_3+": {
+   "n": 323,
+   "win_pct": 49.2,
+   "roi_at_-110": -6.0
+  },
+  "ats_gap_4+": {
+   "n": 173,
+   "win_pct": 49.7,
+   "roi_at_-110": -5.1
+  },
+  "ats_gap_5+": {
+   "n": 99,
+   "win_pct": 46.5,
+   "roi_at_-110": -11.3
+  },
+  "best_elo_weight_in_blend": 0.0
+ },
+ "ryoe": {
+  "n": 312,
+  "mae_ypc_regressed": 17.66,
+  "mae_with_ryoe": 18.14
  }
 }
